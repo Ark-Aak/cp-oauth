@@ -182,7 +182,13 @@ const figures = computed(() =>
     font-size: var(--cp-text-display);
     line-height: var(--cp-leading-display);
     font-weight: var(--cp-weight-strong);
+    letter-spacing: -0.015em;
     color: var(--cp-text);
+}
+
+:global(html:lang(zh)) .overview__title,
+:global(html:lang(ja)) .overview__title {
+    letter-spacing: 0;
 }
 
 .overview__statement {

@@ -55,7 +55,7 @@ Readers are competitive programmers and developers wiring OAuth clients. They re
 
 ### 4.1 Typography
 
-[SHOULD] Decision: IBM Plex Sans for text and IBM Plex Mono for identifiers and figures (self-hosted via Fontsource; replaces the previous pairing to separate prose from machine strings). Source: user request for a full redesign.
+[SHOULD] Decision: Plus Jakarta Sans Variable + PingFang SC / Noto Sans SC Variable for UI text and JetBrains Mono Variable for identifiers and figures (self-hosted via Fontsource Variable; unified with `luogu-saver-next` to keep consistent CJK weights and crisp Latin/monospace rendering). Source: user request to unify styling with `luogu-saver-next`.
 
 | Role                                      | Token               | Size / line                                          | Weight |
 | ----------------------------------------- | ------------------- | ---------------------------------------------------- | ------ |

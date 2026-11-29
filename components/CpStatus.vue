@@ -28,6 +28,7 @@ withDefaults(
     height: 6px;
     flex: none;
     background: var(--tone);
+    border-radius: 999px;
 }
 
 .cp-status--success {

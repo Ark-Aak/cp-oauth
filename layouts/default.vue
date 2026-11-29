@@ -186,7 +186,7 @@ watch(drawerOpen, open => {
 
 .shell__close {
     position: absolute;
-    top: 16px;
+    top: 12px;
     right: 12px;
     z-index: 1;
     display: inline-flex;

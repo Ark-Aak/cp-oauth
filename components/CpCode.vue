@@ -17,6 +17,7 @@
                 v-if="copy"
                 type="button"
                 class="cp-code__button"
+                :class="{ 'is-copied': copied }"
                 :aria-label="copied ? t('common.actions.copied') : t('common.actions.copy')"
                 :title="copied ? t('common.actions.copied') : t('common.actions.copy')"
                 @click="copyValue"
@@ -126,6 +127,10 @@ onBeforeUnmount(() => clearTimeout(timer));
     &:hover {
         color: var(--cp-text);
         background: var(--cp-line);
+    }
+
+    &.is-copied {
+        color: var(--cp-success);
     }
 }
 </style>

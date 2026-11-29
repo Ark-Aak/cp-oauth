@@ -105,7 +105,13 @@ const facts = computed(() => [
     font-size: var(--cp-text-display);
     line-height: var(--cp-leading-display);
     font-weight: var(--cp-weight-strong);
+    letter-spacing: -0.015em;
     color: var(--cp-rail-fg-strong);
+}
+
+:global(html:lang(zh)) .auth-shell__lead,
+:global(html:lang(ja)) .auth-shell__lead {
+    letter-spacing: 0;
 }
 
 .auth-shell__facts {

@@ -37,8 +37,14 @@ withDefaults(defineProps<{ title: string; kicker?: string; description?: string 
     font-size: var(--cp-text-2xl);
     line-height: var(--cp-leading-2xl);
     font-weight: var(--cp-weight-strong);
+    letter-spacing: -0.015em;
     color: var(--cp-text);
     overflow-wrap: anywhere;
+}
+
+:global(html:lang(zh)) .cp-page-header__title,
+:global(html:lang(ja)) .cp-page-header__title {
+    letter-spacing: 0;
 }
 
 .cp-page-header__description {

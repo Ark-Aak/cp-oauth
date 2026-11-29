@@ -93,4 +93,15 @@ const icon = computed(
     --tone: var(--cp-danger);
     --soft: var(--cp-danger-soft);
 }
+
+@media (max-width: 640px) {
+    .cp-note {
+        flex-wrap: wrap;
+    }
+
+    .cp-note__actions {
+        width: 100%;
+        padding-left: calc(16px + var(--cp-space-3));
+    }
+}
 </style>

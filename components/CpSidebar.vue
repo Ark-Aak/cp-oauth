@@ -300,6 +300,13 @@ async function onSignOut() {
     letter-spacing: var(--cp-tracking-kicker);
     text-transform: uppercase;
     color: var(--cp-rail-muted);
+
+    :global(html:lang(zh)) &,
+    :global(html:lang(ja)) & {
+        font-family: var(--cp-font-sans);
+        letter-spacing: 0.02em;
+        text-transform: none;
+    }
 }
 
 .cp-rail__link {
@@ -328,6 +335,7 @@ async function onSignOut() {
     }
 
     &.is-active {
+        font-weight: var(--cp-weight-medium);
         color: var(--cp-rail-fg-strong);
         background: var(--cp-rail-active);
 
@@ -339,6 +347,7 @@ async function onSignOut() {
             width: 2px;
             content: '';
             background: var(--cp-rail-accent);
+            border-radius: 1px;
         }
 
         svg {
@@ -470,7 +479,7 @@ async function onSignOut() {
 
     &:hover {
         color: var(--cp-rail-bg);
-        background: var(--cp-rail-fg-strong);
+        background: var(--cp-accent-strong);
     }
 }
 

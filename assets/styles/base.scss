@@ -39,6 +39,16 @@ figure {
     margin: 0;
 }
 
+h1,
+h2,
+h3 {
+    text-wrap: balance;
+}
+
+p {
+    text-wrap: pretty;
+}
+
 ul,
 ol {
     padding: 0;
@@ -106,6 +116,13 @@ samp {
     letter-spacing: var(--cp-tracking-kicker);
     text-transform: uppercase;
     color: var(--cp-text-3);
+}
+
+html:lang(zh) .cp-kicker,
+html:lang(ja) .cp-kicker {
+    font-family: var(--cp-font-sans);
+    letter-spacing: 0.02em;
+    text-transform: none;
 }
 
 .cp-sr-only {

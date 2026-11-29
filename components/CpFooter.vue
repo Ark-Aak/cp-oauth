@@ -1,7 +1,7 @@
 <template>
     <footer class="cp-footer">
         <p class="cp-footer__line">
-            <span class="cp-mono">{{ config.siteTitle }}</span>
+            <span class="cp-footer__brand">{{ config.siteTitle }}</span>
             <span aria-hidden="true">·</span>
             <span>{{ t('common.footer.tagline') }}</span>
         </p>
@@ -42,6 +42,11 @@ const { config } = usePublicConfig();
     display: flex;
     flex-wrap: wrap;
     gap: var(--cp-space-2);
+}
+
+.cp-footer__brand {
+    font-weight: var(--cp-weight-strong);
+    color: var(--cp-text-2);
 }
 
 .cp-footer__links {

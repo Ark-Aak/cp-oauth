@@ -317,6 +317,13 @@ function deltaClass(value: number | null): string {
         border-bottom: 1px solid var(--cp-line-strong);
     }
 
+    :global(html:lang(zh)) & th,
+    :global(html:lang(ja)) & th {
+        font-family: var(--cp-font-sans);
+        letter-spacing: 0.02em;
+        text-transform: none;
+    }
+
     td {
         padding: var(--cp-space-2);
         vertical-align: top;

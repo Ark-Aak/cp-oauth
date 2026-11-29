@@ -89,6 +89,13 @@ html.dark .el-segmented {
     text-transform: uppercase;
 }
 
+html:lang(zh) .el-table th.el-table__cell > .cell,
+html:lang(ja) .el-table th.el-table__cell > .cell {
+    font-family: var(--cp-font-sans);
+    letter-spacing: 0.02em;
+    text-transform: none;
+}
+
 .el-table .el-table__inner-wrapper::before {
     display: none;
 }

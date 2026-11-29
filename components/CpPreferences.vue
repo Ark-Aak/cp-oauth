@@ -102,6 +102,10 @@ const themeOptions = computed<Array<{ value: ThemePreference; label: string; ico
     }
 }
 
+.cp-prefs__option--text {
+    font-family: var(--cp-font-sans);
+}
+
 .cp-prefs--rail {
     --fg: var(--cp-rail-muted);
     --fg-strong: var(--cp-rail-fg-strong);

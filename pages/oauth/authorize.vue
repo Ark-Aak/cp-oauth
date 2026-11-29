@@ -249,6 +249,13 @@ async function switchAccount() {
     letter-spacing: var(--cp-tracking-kicker);
     text-transform: uppercase;
     color: var(--cp-text-3);
+
+    :global(html:lang(zh)) &,
+    :global(html:lang(ja)) & {
+        font-family: var(--cp-font-sans);
+        letter-spacing: 0.02em;
+        text-transform: none;
+    }
 }
 
 .consent__scopes ul {
