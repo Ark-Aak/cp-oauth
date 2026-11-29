@@ -70,10 +70,30 @@ test('signIdToken produces an RS256 JWT verifiable via JWKS public key and honor
     assert.equal(verified.sub, 'user-123');
     assert.equal(verified.nonce, 'nonce-xyz');
     assert.equal(verified.preferred_username, 'tourist');
+    assert.equal(verified.username, 'tourist');
     assert.equal(verified.name, 'Gennady Korotkevich');
+    assert.equal(verified.nickname, 'Gennady Korotkevich');
     assert.equal(verified.picture, 'https://example.test/avatar.png');
     assert.equal(verified.email, 'tourist@example.test');
     assert.equal(verified.email_verified, true);
+
+    const fallbackToken = signIdToken({
+        issuer: 'https://oauth.example.test',
+        clientId: 'client-abc',
+        user: { ...user, displayName: null, avatarUrl: null },
+        scopes: ['openid', 'profile'],
+        keyRecord: record
+    });
+    const fallbackVerified = jwt.verify(fallbackToken, publicKey, {
+        algorithms: ['RS256'],
+        issuer: 'https://oauth.example.test',
+        audience: 'client-abc'
+    });
+    assert.equal(fallbackVerified.preferred_username, 'tourist');
+    assert.equal(fallbackVerified.username, 'tourist');
+    assert.equal(fallbackVerified.name, 'tourist');
+    assert.equal(fallbackVerified.nickname, 'tourist');
+    assert.equal(Object.hasOwn(fallbackVerified, 'picture'), false);
 
     const minimalToken = signIdToken({
         issuer: 'https://oauth.example.test',

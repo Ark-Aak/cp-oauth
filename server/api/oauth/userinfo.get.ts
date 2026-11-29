@@ -78,10 +78,12 @@ export default defineEventHandler(event =>
             );
             if (scopes.includes('openid')) response.sub = user.id;
             if (scopes.includes('profile')) {
+                const displayName = user.displayName?.trim() || user.username;
                 response.username = user.username;
                 response.preferred_username = user.username;
                 response.display_name = user.displayName;
-                if (user.displayName) response.name = user.displayName;
+                response.name = displayName;
+                response.nickname = displayName;
                 response.avatar_url = user.avatarUrl;
                 if (user.avatarUrl) response.picture = user.avatarUrl;
                 response.bio = user.bio;

@@ -238,8 +238,11 @@ export function signIdToken(params: {
         payload.nonce = nonce;
     }
     if (scopes.includes('profile')) {
+        const displayName = user.displayName?.trim() || user.username;
         payload.preferred_username = user.username;
-        if (user.displayName) payload.name = user.displayName;
+        payload.username = user.username;
+        payload.name = displayName;
+        payload.nickname = displayName;
         if (user.avatarUrl) payload.picture = user.avatarUrl;
     }
     if (scopes.includes('email')) {

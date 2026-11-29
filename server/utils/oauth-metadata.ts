@@ -23,7 +23,9 @@ export function buildOAuthMetadata(issuer: string) {
             'iat',
             'nonce',
             'preferred_username',
+            'username',
             'name',
+            'nickname',
             'picture',
             'email',
             'email_verified'
