@@ -26,6 +26,8 @@
                 </figure>
                 <figure v-if="!nextFailed" class="linked-avatar__image">
                     <img
+                        :key="pending.avatarUrl"
+                        ref="nextImg"
                         :src="pending.avatarUrl"
                         :alt="t('connections.avatar.after', { platform: platformName })"
                         width="88"
@@ -74,6 +76,7 @@ const error = ref('');
 const previousFailed = ref(false);
 const nextFailed = ref(false);
 const nextLoaded = ref(false);
+const nextImg = ref<HTMLImageElement | null>(null);
 const platformName = computed(() => (pending.value ? PLATFORMS[pending.value.provider].name : ''));
 
 watch(pending, () => {
@@ -81,6 +84,13 @@ watch(pending, () => {
     nextFailed.value = false;
     nextLoaded.value = false;
     error.value = '';
+    if (pending.value) {
+        void nextTick(() => {
+            if (nextImg.value?.complete && nextImg.value.naturalWidth > 0) {
+                nextLoaded.value = true;
+            }
+        });
+    }
 });
 watch(
     () => session.user.value?.id,
@@ -151,5 +161,9 @@ async function save() {
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--cp-space-2);
+
+    :deep(.el-button + .el-button) {
+        margin-left: 0;
+    }
 }
 </style>

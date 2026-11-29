@@ -50,7 +50,7 @@ const { complete } = useAuthFlow();
 const provider = computed(() => String(route.params.provider) as OAuthProvider);
 const providerName = computed(() => PLATFORMS[provider.value].name);
 
-useHead({ title: t('oauth.callback.pageTitle', { provider: providerName.value }) });
+useHead(() => ({ title: t('oauth.callback.pageTitle', { provider: providerName.value }) }));
 
 const query = (key: string) =>
     typeof route.query[key] === 'string' ? (route.query[key] as string) : '';
@@ -80,6 +80,7 @@ async function finish(result: AuthResult) {
 
 function cancelMfa() {
     mfa.value = null;
+    returnTo.value = '/login';
     failure.value = t('oauth.callback.mfaCancelled');
 }
 

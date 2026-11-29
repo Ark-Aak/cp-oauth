@@ -23,9 +23,21 @@ export default defineEventHandler(async event => {
                     message: 'No linked account found for this platform'
                 });
             await tx.linkedAccount.delete({ where: { id: linked.id } });
+            const currentUser = await tx.user.findUnique({
+                where: { id: auth.userId },
+                select: { publicLinkedPlatforms: true }
+            });
+            const nextPublicPlatforms = currentUser?.publicLinkedPlatforms.includes(platform)
+                ? currentUser.publicLinkedPlatforms.filter(item => item !== platform)
+                : undefined;
             const updated = await tx.user.updateMany({
                 where: { id: auth.userId, authVersion: auth.authVersion },
-                data: { authVersion: { increment: 1 } }
+                data: {
+                    authVersion: { increment: 1 },
+                    ...(nextPublicPlatforms !== undefined
+                        ? { publicLinkedPlatforms: nextPublicPlatforms }
+                        : {})
+                }
             });
             if (updated.count !== 1)
                 throw createError({

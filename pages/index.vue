@@ -27,7 +27,7 @@
             </div>
             <figure v-if="quote" class="overview__quote">
                 <blockquote>{{ quote.text }}</blockquote>
-                <figcaption>
+                <figcaption v-if="quote.fromWho || quote.source">
                     — {{ [quote.fromWho, quote.source].filter(Boolean).join(' · ') }}
                 </figcaption>
             </figure>

@@ -5,8 +5,10 @@
         width="min(480px, calc(100vw - 32px))"
         append-to-body
         destroy-on-close
+        :close-on-click-modal="false"
+        :close-on-press-escape="!busy"
+        :show-close="!busy"
         @update:model-value="value => !value && cancel()"
-        @open="load"
     >
         <p class="reauth__lead">{{ purposeText }}</p>
 
@@ -28,7 +30,10 @@
                 :busy="busy"
                 :error="error"
                 @submit="submitChallenge"
-                @back="challenge = null"
+                @back="
+                    challenge = null;
+                    error = '';
+                "
             />
 
             <div v-else class="reauth__methods">
@@ -36,6 +41,7 @@
                     v-if="methods.length > 1"
                     v-model="method"
                     :options="methods"
+                    :disabled="busy"
                     block
                     :aria-label="t('common.reauth.method')"
                 />
@@ -51,15 +57,19 @@
                     }}</label>
                     <el-input
                         :id="passwordId"
+                        ref="passwordInput"
                         v-model="password"
                         type="password"
                         name="password"
                         autocomplete="current-password"
                         show-password
+                        :disabled="busy"
                     />
                     <CpNote v-if="error" tone="danger">{{ error }}</CpNote>
                     <div class="reauth__actions">
-                        <el-button @click="cancel">{{ t('common.actions.cancel') }}</el-button>
+                        <el-button :disabled="busy" @click="cancel">{{
+                            t('common.actions.cancel')
+                        }}</el-button>
                         <el-button
                             type="primary"
                             native-type="submit"
@@ -74,7 +84,9 @@
                 <div v-else-if="method === 'passkey'" class="reauth__form">
                     <CpNote v-if="error" tone="danger">{{ error }}</CpNote>
                     <div class="reauth__actions">
-                        <el-button @click="cancel">{{ t('common.actions.cancel') }}</el-button>
+                        <el-button :disabled="busy" @click="cancel">{{
+                            t('common.actions.cancel')
+                        }}</el-button>
                         <el-button type="primary" :loading="busy" @click="submitPasskey">
                             {{ t('common.reauth.usePasskey') }}
                         </el-button>
@@ -90,8 +102,8 @@
                                 {{ account.platformUsername || account.platformUid }}
                             </span>
                             <el-button
-                                size="small"
                                 :loading="busy && busyPlatform === account.platform"
+                                :disabled="busy"
                                 @click="startLinked(account)"
                             >
                                 {{ t('common.actions.continue') }}
@@ -99,6 +111,11 @@
                         </li>
                     </ul>
                     <CpNote v-if="error" tone="danger">{{ error }}</CpNote>
+                    <div class="reauth__actions">
+                        <el-button :disabled="busy" @click="cancel">{{
+                            t('common.actions.cancel')
+                        }}</el-button>
+                    </div>
                 </div>
             </div>
         </CpDataState>
@@ -141,6 +158,7 @@ const busyPlatform = ref<string | null>(null);
 const error = ref('');
 const method = ref<Method>('password');
 const password = ref('');
+const passwordInput = ref<{ focus?: () => void } | null>(null);
 const passkeyCount = ref(0);
 const bindings = ref<LinkedAccount[]>([]);
 const mfa = ref<Pick<MfaResult, 'method' | 'challengeId'> | null>(null);
@@ -207,6 +225,7 @@ async function load() {
         passkeyCount.value = status.passkeyCount;
         bindings.value = linked;
         method.value = 'password';
+        void nextTick(() => passwordInput.value?.focus?.());
     } catch (cause) {
         loadError.value = describe(cause);
     } finally {
@@ -214,7 +233,23 @@ async function load() {
     }
 }
 
+watch(
+    () => [dialog.value.open, dialog.value.purpose] as const,
+    ([open]) => {
+        if (open) void load();
+    },
+    { immediate: true }
+);
+
+watch(method, () => {
+    error.value = '';
+    if (method.value === 'password') {
+        void nextTick(() => passwordInput.value?.focus?.());
+    }
+});
+
 function cancel() {
+    if (busy.value) return;
     resetState();
     complete(null);
 }
@@ -233,22 +268,27 @@ function finish(result: AuthResult) {
     }
 }
 
-async function run(task: () => Promise<void>) {
+async function run(task: () => Promise<unknown>) {
+    if (busy.value) return;
     busy.value = true;
     error.value = '';
+    let keepBusy = false;
     try {
-        await task();
+        keepBusy = (await task()) === true;
     } catch (cause) {
         if (isPasskeyCancelled(cause)) error.value = t('common.reauth.passkeyCancelled');
         else error.value = describe(cause);
     } finally {
-        busy.value = false;
-        busyPlatform.value = null;
+        if (!keepBusy) {
+            busy.value = false;
+            busyPlatform.value = null;
+        }
     }
 }
 
-const submitPassword = () =>
-    run(async () => {
+const submitPassword = () => {
+    if (!password.value) return;
+    return run(async () => {
         finish(
             await api<AuthResult>('/api/auth/reauth', {
                 method: 'POST',
@@ -261,6 +301,7 @@ const submitPassword = () =>
             })
         );
     });
+};
 
 const submitPasskey = () =>
     run(async () => {
@@ -282,6 +323,7 @@ const submitPasskey = () =>
     });
 
 function startLinked(account: LinkedAccount) {
+    if (busy.value) return;
     busyPlatform.value = account.platform;
     return run(async () => {
         if ((OAUTH_PROVIDERS as string[]).includes(account.platform)) {
@@ -290,7 +332,7 @@ function startLinked(account: LinkedAccount) {
                 purpose: purpose.value,
                 redirect: route.fullPath
             });
-            return;
+            return true;
         }
         challenge.value = await api<NonNullable<typeof challenge.value>>(
             '/api/auth/reauth/platform/request',

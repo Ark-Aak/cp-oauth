@@ -1,4 +1,5 @@
 import type { MeResponse } from '~/types/api';
+import { clearStoredProofs } from './useReauth';
 
 /** Request-scoped signed-in user. Loaded once by `plugins/session.ts`. */
 export function useSession() {
@@ -31,6 +32,7 @@ export function useSession() {
      */
     async function signOut(target = '/login') {
         await api('/api/auth/logout', { method: 'POST' });
+        clearStoredProofs();
         user.value = null;
         await navigateTo(target);
     }

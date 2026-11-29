@@ -232,6 +232,7 @@
                                     plain
                                     size="small"
                                     :loading="removing === passkey.id"
+                                    :disabled="!hydrated || Boolean(removing)"
                                     @click="removePasskey(passkey)"
                                 >
                                     {{ t('common.actions.delete') }}
@@ -256,6 +257,9 @@
             :title="t('security.passkeys.add')"
             width="min(420px, calc(100vw - 32px))"
             append-to-body
+            :close-on-click-modal="false"
+            :close-on-press-escape="!addPasskey.busy"
+            :show-close="!addPasskey.busy"
         >
             <form class="security-form" method="post" novalidate @submit.prevent="createPasskey">
                 <div class="security-form__field">
@@ -339,7 +343,7 @@ const passwordValid = computed(() => {
 const passwordsMatch = computed(() => password.next === password.confirm);
 
 async function changePassword() {
-    if (!passwordValid.value || !passwordsMatch.value || !password.current) return;
+    if (password.busy || !passwordValid.value || !passwordsMatch.value || !password.current) return;
     password.busy = true;
     password.error = '';
     password.currentError = '';
@@ -357,7 +361,7 @@ async function changePassword() {
         ElMessage.success(t('security.password.changed'));
     } catch (error) {
         const info = read(error);
-        if (info.status === 401 && !info.code)
+        if (info.status === 401 && !info.code && /current password/i.test(info.message))
             password.currentError = t('security.password.wrongCurrent');
         else password.error = describe(error);
     } finally {

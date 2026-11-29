@@ -6,14 +6,15 @@
         <label class="cp-mfa__label" :for="inputId">{{ t('common.mfa.code') }}</label>
         <el-input
             :id="inputId"
-            v-model="code"
+            ref="codeInput"
+            :model-value="code"
             name="one-time-code"
             autocomplete="one-time-code"
             inputmode="numeric"
-            maxlength="6"
             class="cp-mfa__input"
             :placeholder="t('common.mfa.codePlaceholder')"
             :disabled="!hydrated || busy"
+            @update:model-value="onCodeInput"
         />
         <CpNote v-if="error" tone="danger">{{ error }}</CpNote>
         <div class="cp-mfa__actions">
@@ -43,10 +44,19 @@ const api = useApi();
 const { describe } = useApiError();
 const hydrated = useHydrated();
 const inputId = useId();
+const codeInput = ref<{ focus?: () => void } | null>(null);
 const code = ref('');
 const busy = ref(false);
 const error = ref('');
-const valid = computed(() => /^\d{6}$/.test(code.value.trim()));
+const valid = computed(() => /^\d{6}$/.test(code.value));
+
+function onCodeInput(value: string) {
+    code.value = value.replace(/\D/g, '').slice(0, 6);
+}
+
+onMounted(() => {
+    void nextTick(() => codeInput.value?.focus?.());
+});
 
 async function submit() {
     if (!valid.value || busy.value) return;
@@ -57,12 +67,13 @@ async function submit() {
             'done',
             await api<AuthResult>('/api/auth/2fa/verify-login', {
                 method: 'POST',
-                body: { challengeId: props.challengeId, code: code.value.trim() }
+                body: { challengeId: props.challengeId, code: code.value }
             })
         );
     } catch (cause) {
         error.value = describe(cause);
         code.value = '';
+        void nextTick(() => codeInput.value?.focus?.());
     } finally {
         busy.value = false;
     }

@@ -5,6 +5,8 @@
         width="min(440px, calc(100vw - 32px))"
         append-to-body
         :close-on-click-modal="false"
+        :close-on-press-escape="!busy && !cancelling"
+        :show-close="!busy && !cancelling"
         @update:model-value="value => !value && cancel()"
     >
         <div class="mfa-setup">
@@ -72,6 +74,7 @@ const { describe } = useApiError();
 const codeId = useId();
 const code = ref('');
 const busy = ref(false);
+const cancelling = ref(false);
 const error = ref('');
 const valid = computed(() => /^\d{6}$/.test(code.value.trim()));
 
@@ -106,11 +109,14 @@ async function confirm() {
 
 /** Abandoning setup discards the pending enrolment on the server. */
 async function cancel() {
-    if (busy.value) return;
+    if (busy.value || cancelling.value) return;
+    cancelling.value = true;
     try {
         await api('/api/auth/2fa/setup', { method: 'DELETE' });
     } catch {
         // The pending setup expires on its own after ten minutes.
+    } finally {
+        cancelling.value = false;
     }
     emit('cancel');
 }

@@ -5,8 +5,23 @@ interface StoredProof {
     expiresAt: number;
 }
 
-const storageKey = (purpose: ReauthPurpose) => `cp-reauth:${purpose}`;
+const STORAGE_PREFIX = 'cp-reauth:';
+const storageKey = (purpose: ReauthPurpose) => `${STORAGE_PREFIX}${purpose}`;
 let pending: ((token: string | null) => void) | null = null;
+
+export function clearStoredProofs(): void {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+        for (let i = sessionStorage.length - 1; i >= 0; i--) {
+            const key = sessionStorage.key(i);
+            if (key?.startsWith(STORAGE_PREFIX)) {
+                sessionStorage.removeItem(key);
+            }
+        }
+    } catch {
+        // Ignore storage restrictions in private browsing / sandboxed frames.
+    }
+}
 
 /**
  * Fresh identity proofs for sensitive changes. `request()` opens `CpReauthDialog`
@@ -22,10 +37,10 @@ export function useReauth() {
 
     function takeStoredProof(purpose: ReauthPurpose): string | null {
         if (typeof sessionStorage === 'undefined') return null;
-        const raw = sessionStorage.getItem(storageKey(purpose));
-        if (!raw) return null;
-        sessionStorage.removeItem(storageKey(purpose));
         try {
+            const raw = sessionStorage.getItem(storageKey(purpose));
+            if (!raw) return null;
+            sessionStorage.removeItem(storageKey(purpose));
             const proof = JSON.parse(raw) as StoredProof;
             return proof.expiresAt > Date.now() + 5000 ? proof.token : null;
         } catch {
@@ -56,11 +71,16 @@ export function useReauth() {
         purpose: ReauthPurpose;
         expiresIn: number;
     }) {
+        if (typeof sessionStorage === 'undefined') return;
         const proof: StoredProof = {
             token: result.reauthToken,
             expiresAt: Date.now() + result.expiresIn * 1000
         };
-        sessionStorage.setItem(storageKey(result.purpose), JSON.stringify(proof));
+        try {
+            sessionStorage.setItem(storageKey(result.purpose), JSON.stringify(proof));
+        } catch {
+            // Ignore storage quota/access errors.
+        }
     }
 
     return { dialog, request, complete, storeProof };

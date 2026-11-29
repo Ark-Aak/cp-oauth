@@ -114,6 +114,19 @@ watch(
 watch(drawerOpen, open => {
     if (import.meta.client) document.documentElement.style.overflow = open ? 'hidden' : '';
 });
+
+if (import.meta.client) {
+    const onResize = () => {
+        if (drawerOpen.value && window.innerWidth >= 1024) {
+            drawerOpen.value = false;
+        }
+    };
+    onMounted(() => window.addEventListener('resize', onResize, { passive: true }));
+    onBeforeUnmount(() => {
+        window.removeEventListener('resize', onResize);
+        document.documentElement.style.overflow = '';
+    });
+}
 </script>
 
 <style scoped lang="scss">
@@ -182,6 +195,10 @@ watch(drawerOpen, open => {
     inset: 0 auto 0 0;
     width: min(var(--cp-rail-width), 86vw);
     box-shadow: var(--el-box-shadow-dark);
+
+    :deep(.cp-rail__brand) {
+        padding-right: 48px;
+    }
 }
 
 .shell__close {

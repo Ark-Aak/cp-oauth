@@ -80,8 +80,9 @@ const api = useApi();
 const route = useRoute();
 const { describe, read } = useApiError();
 const hydrated = useHydrated();
+const session = useSession();
 
-useHead({ title: t('auth.reset.title') });
+useHead(() => ({ title: t('auth.reset.title') }));
 
 const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''));
 const redirect = ref(getSafeRedirectTarget(route.query.redirect as string | undefined, '/profile'));
@@ -103,7 +104,17 @@ const passwordValid = computed(
     () => password.value.length >= 8 && new TextEncoder().encode(password.value).length <= 72
 );
 
+watch(token, value => {
+    if (state.value !== 'done') {
+        state.value = value ? 'form' : 'invalid';
+        error.value = '';
+    }
+});
+
 async function submit() {
+    if (busy.value || !token.value || !passwordValid.value || password.value !== confirm.value) {
+        return;
+    }
     busy.value = true;
     error.value = '';
     try {
@@ -112,7 +123,7 @@ async function submit() {
             body: { token: token.value, newPassword: password.value, redirect: redirect.value }
         });
         redirect.value = getSafeRedirectTarget(result.redirect, '/profile');
-        useSession().setUser(null);
+        session.setUser(null);
         state.value = 'done';
     } catch (cause) {
         if (read(cause).code === 'RESET_TOKEN_INVALID_OR_EXPIRED') state.value = 'invalid';

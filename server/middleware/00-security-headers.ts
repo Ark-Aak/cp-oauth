@@ -18,26 +18,24 @@ const PRIVATE_API_PREFIXES = [
 
 export default defineEventHandler(event => {
     const path = getRequestURL(event).pathname;
+    const normalizedPath = path.length > 1 ? path.replace(/\/+$/, '') : path;
     setResponseHeaders(event, {
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'no-referrer'
     });
 
     const sensitivePage =
-        Object.hasOwn(AUTH_PAGES, path) ||
-        path.startsWith('/oauth/thirdparty/') ||
-        path === '/admin' ||
-        path.startsWith('/admin/');
+        Object.hasOwn(AUTH_PAGES, normalizedPath) ||
+        normalizedPath.startsWith('/oauth/thirdparty/') ||
+        normalizedPath === '/admin' ||
+        normalizedPath.startsWith('/admin/') ||
+        normalizedPath === '/profile' ||
+        normalizedPath === '/developer';
     if (sensitivePage) {
         setHeader(event, 'content-security-policy', "frame-ancestors 'none'");
     }
 
-    if (
-        sensitivePage ||
-        path === '/profile' ||
-        path === '/developer' ||
-        PRIVATE_API_PREFIXES.some(prefix => path.startsWith(prefix))
-    ) {
+    if (sensitivePage || PRIVATE_API_PREFIXES.some(prefix => normalizedPath.startsWith(prefix))) {
         setHeader(event, 'cache-control', 'no-store');
     }
 });

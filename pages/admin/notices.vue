@@ -124,6 +124,7 @@ const createError = ref('');
 const fieldErrors = ref<Record<string, string>>({});
 
 async function create() {
+    if (busy.value || !form.title.trim() || !form.content.trim()) return;
     busy.value = true;
     createError.value = '';
     fieldErrors.value = {};

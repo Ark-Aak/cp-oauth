@@ -60,6 +60,13 @@ export default defineEventHandler(event =>
                     ? event.context.authVersion
                     : undefined;
 
+            if (request.prompt === 'none' && event.context.authUnavailable) {
+                throw createError({
+                    statusCode: 503,
+                    message: 'Authentication is temporarily unavailable'
+                });
+            }
+
             if (request.prompt === 'none' && (!userId || authVersion === undefined)) {
                 return {
                     ...baseResponse,
@@ -70,6 +77,12 @@ export default defineEventHandler(event =>
                 };
             }
 
+            let silentOutcome:
+                | { status: 'approved'; code: string }
+                | { status: 'login_required' | 'interaction_required' | 'consent_required' } = {
+                status: 'consent_required'
+            };
+
             if (
                 userId &&
                 authVersion !== undefined &&
@@ -77,7 +90,7 @@ export default defineEventHandler(event =>
                 request.prompt !== 'login' &&
                 request.prompt !== 'select_account'
             ) {
-                const code = await prisma.$transaction(async tx => {
+                silentOutcome = await prisma.$transaction(async tx => {
                     await withOAuthGrantLock(tx, userId, request.clientId);
                     const currentClient = await tx.oAuthClient.findUnique({
                         where: { clientId: request.clientId },
@@ -87,18 +100,17 @@ export default defineEventHandler(event =>
                         !currentClient ||
                         !currentClient.redirectUris.includes(request.redirectUri)
                     ) {
-                        return null;
+                        return { status: 'consent_required' as const };
                     }
                     const user = await tx.user.findUnique({
                         where: { id: userId },
                         select: { authVersion: true, emailVerified: true }
                     });
-                    if (
-                        !user ||
-                        user.authVersion !== authVersion ||
-                        (currentClient.requireEmailVerified && !user.emailVerified)
-                    ) {
-                        return null;
+                    if (!user || user.authVersion !== authVersion) {
+                        return { status: 'login_required' as const };
+                    }
+                    if (currentClient.requireEmailVerified && !user.emailVerified) {
+                        return { status: 'interaction_required' as const };
                     }
                     const consent = await tx.oAuthConsent.findUnique({
                         where: {
@@ -110,9 +122,9 @@ export default defineEventHandler(event =>
                         !consent ||
                         !request.scopes.every(scope => consent.scopes.includes(scope))
                     ) {
-                        return null;
+                        return { status: 'consent_required' as const };
                     }
-                    return createOAuthAuthorizationCode(tx, {
+                    const code = await createOAuthAuthorizationCode(tx, {
                         clientId: request.clientId,
                         userId,
                         scopes: request.scopes,
@@ -121,13 +133,16 @@ export default defineEventHandler(event =>
                         codeChallengeMethod: request.codeChallengeMethod,
                         nonce: request.nonce
                     });
+                    return { status: 'approved' as const, code };
                 });
 
-                if (code) {
+                if (silentOutcome.status === 'approved') {
                     return {
                         ...baseResponse,
                         autoApproved: true,
-                        redirect: buildCallbackUrl(request.redirectUri, request.state, { code })
+                        redirect: buildCallbackUrl(request.redirectUri, request.state, {
+                            code: silentOutcome.code
+                        })
                     };
                 }
             }
@@ -137,7 +152,7 @@ export default defineEventHandler(event =>
                     ...baseResponse,
                     autoApproved: false,
                     redirect: buildCallbackUrl(request.redirectUri, request.state, {
-                        error: 'consent_required'
+                        error: silentOutcome.status
                     })
                 };
             }

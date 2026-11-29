@@ -5,6 +5,8 @@
         width="min(560px, calc(100vw - 32px))"
         append-to-body
         :close-on-click-modal="false"
+        :close-on-press-escape="!busy"
+        :show-close="!busy"
         @update:model-value="value => !value && close()"
     >
         <form class="client-form" method="post" novalidate @submit.prevent="submit">
@@ -116,8 +118,21 @@ watch(
 
 const cleanUris = computed(() => [...new Set(uris.value.map(uri => uri.trim()).filter(Boolean))]);
 
+const cleanUriMap = computed(() => {
+    const map: number[] = [];
+    const seen = new Set<string>();
+    uris.value.forEach((raw, index) => {
+        const value = raw.trim();
+        if (!value || seen.has(value)) return;
+        seen.add(value);
+        map.push(index);
+    });
+    return map;
+});
+
 function uriError(index: number): string {
-    const server = fieldErrors.value[`redirectUris.${index}`];
+    const cleanIndex = cleanUriMap.value.indexOf(index);
+    const server = cleanIndex >= 0 ? fieldErrors.value[`redirectUris.${cleanIndex}`] : '';
     if (server) return server;
     const value = uris.value[index]?.trim() ?? '';
     return value && !isSafeOAuthRedirectUri(value) ? t('developer.form.uriInvalid') : '';
@@ -148,7 +163,7 @@ function close() {
 }
 
 async function submit() {
-    if (!valid.value) return;
+    if (busy.value || !valid.value || (props.client !== null && !dirty.value)) return;
     busy.value = true;
     error.value = '';
     fieldErrors.value = {};
@@ -170,7 +185,10 @@ async function submit() {
     } catch (cause) {
         const info = read(cause);
         fieldErrors.value = { ...info.fields };
-        if (!Object.keys(info.fields).length) error.value = describe(cause);
+        const hasVisibleFieldError = Object.keys(info.fields).some(
+            key => key === 'name' || /^redirectUris\.\d+$/.test(key)
+        );
+        if (!hasVisibleFieldError) error.value = describe(cause);
     } finally {
         busy.value = false;
     }

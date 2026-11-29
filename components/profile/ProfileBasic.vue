@@ -140,6 +140,12 @@
                     <CpNote v-if="homepageError" tone="danger">{{ homepageError }}</CpNote>
                     <div class="account-form__actions">
                         <el-button
+                            :disabled="!homepageDirty || savingHomepage"
+                            @click="resetHomepage"
+                        >
+                            {{ t('common.actions.discard') }}
+                        </el-button>
+                        <el-button
                             type="primary"
                             native-type="submit"
                             :loading="savingHomepage"
@@ -252,6 +258,7 @@
 <script setup lang="ts">
 import type { MeResponse } from '~/types/api';
 import { USERNAME_MAX_LENGTH, USERNAME_REGEX, normalizeUsername } from '~/utils/username';
+import { emailSchema } from '~/utils/validation';
 
 const { t } = useI18n();
 const api = useApi();
@@ -286,6 +293,13 @@ function resetIdentity() {
     identityError.value = '';
 }
 resetIdentity();
+
+watch(
+    () => [me.value.username, me.value.displayName, me.value.avatarUrl, me.value.bio],
+    () => {
+        if (!identityDirty.value && !savingIdentity.value) resetIdentity();
+    }
+);
 
 const identityPatch = computed(() => {
     const patch: Record<string, string | null> = {};
@@ -355,8 +369,20 @@ const homepageDirty = computed(() => homepage.value !== (me.value.homepage ?? ''
 const homepageError = ref('');
 const savingHomepage = ref(false);
 
+function resetHomepage() {
+    homepage.value = me.value.homepage ?? '';
+    homepageError.value = '';
+}
+
+watch(
+    () => me.value.homepage,
+    () => {
+        if (!homepageDirty.value && !savingHomepage.value) resetHomepage();
+    }
+);
+
 async function saveHomepage() {
-    if (!homepageDirty.value || homepageTooLarge.value) return;
+    if (!homepageDirty.value || homepageTooLarge.value || savingHomepage.value) return;
     savingHomepage.value = true;
     homepageError.value = '';
     try {
@@ -391,15 +417,28 @@ function startEmailChange() {
 }
 
 async function changeEmail() {
-    emailBusy.value = true;
+    if (emailBusy.value || !newEmail.value.trim()) return;
     emailFieldError.value = '';
     emailNotice.value = null;
+    const parsed = emailSchema.safeParse(newEmail.value);
+    if (!parsed.success) {
+        emailFieldError.value = parsed.error.issues[0]?.message ?? t('account.basic.newEmailHint');
+        return;
+    }
+    if (parsed.data === me.value.email.toLowerCase()) {
+        changingEmail.value = false;
+        emailNotice.value = me.value.emailVerified
+            ? { tone: 'success', text: t('account.basic.alreadyVerified') }
+            : null;
+        return;
+    }
+    emailBusy.value = true;
     try {
         const reauthToken = await reauth.request('email_change');
         if (!reauthToken) return;
         const result = await api<MeResponse & { verificationEmailSent?: boolean }>('/api/auth/me', {
             method: 'PATCH',
-            body: { email: newEmail.value.trim(), reauthToken, redirect: '/profile?tab=basic' }
+            body: { email: parsed.data, reauthToken, redirect: '/profile?tab=basic' }
         });
         const { verificationEmailSent, ...next } = result;
         session.setUser(next);
@@ -421,6 +460,7 @@ async function changeEmail() {
 }
 
 async function resendVerification() {
+    if (resending.value) return;
     resending.value = true;
     emailNotice.value = null;
     try {
@@ -429,9 +469,9 @@ async function resendVerification() {
             verificationEmailSent: boolean;
             pendingEmail: boolean;
         }>('/api/auth/verify', { method: 'POST', body: { redirect: '/profile?tab=basic' } });
+        await session.refresh();
         if (result.alreadyVerified && !result.pendingEmail) {
             emailNotice.value = { tone: 'success', text: t('account.basic.alreadyVerified') };
-            await session.refresh();
         } else if (!result.verificationEmailSent) {
             emailNotice.value = { tone: 'warning', text: t('account.basic.emailNotSent') };
         } else {

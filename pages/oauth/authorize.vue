@@ -13,6 +13,12 @@
     </CpAuthScreen>
 
     <CpAuthScreen
+        v-else-if="request?.redirect"
+        :title="t('oauth.authorize.pageTitle')"
+        :description="target.host ? `${t('oauth.authorize.returnsTo')} ${target.host}` : undefined"
+    />
+
+    <CpAuthScreen
         v-else-if="request && me && !request.redirect"
         :title="t('oauth.authorize.title', { app: request.client.name })"
     >
@@ -116,9 +122,10 @@ const hydrated = useHydrated();
 const scopeText = useScopeText();
 const scopesId = useId();
 
-useHead({ title: t('oauth.authorize.pageTitle') });
+useHead(() => ({ title: t('oauth.authorize.pageTitle') }));
 
 const me = computed(() => session.user.value);
+const isPromptNone = computed(() => route.query.prompt === 'none');
 
 if (!me.value) {
     if (session.unavailable.value) {
@@ -127,7 +134,9 @@ if (!me.value) {
             statusMessage: 'Authentication is temporarily unavailable'
         });
     }
-    await navigateTo(buildLoginPath(route.fullPath), { replace: true });
+    if (!isPromptNone.value) {
+        await navigateTo(buildLoginPath(route.fullPath), { replace: true });
+    }
 }
 
 /** Forward the consumer's query verbatim; repeated parameters are rejected by the server. */
@@ -141,7 +150,7 @@ function originalQuery(): string {
 const { data: request, error: loadError } = await useAsyncData(
     'oauth-authorize',
     () => api<OAuthAuthorizationResponse>(`/api/oauth/authorize?${originalQuery()}`),
-    { immediate: Boolean(me.value) }
+    { immediate: Boolean(me.value || isPromptNone.value) }
 );
 
 if (request.value?.redirect) {
@@ -163,11 +172,11 @@ const target = computed(() => {
 const needsVerifiedEmail = ref(
     Boolean(request.value?.client.requireEmailVerified && me.value && !me.value.emailVerified)
 );
-const busy = ref<'approve' | 'deny' | null>(null);
+const busy = ref<'approve' | 'deny' | 'switch' | null>(null);
 const error = ref('');
 
 async function decide(approved: boolean) {
-    if (!request.value) return;
+    if (!request.value || busy.value !== null) return;
     busy.value = approved ? 'approve' : 'deny';
     error.value = '';
     try {
@@ -195,11 +204,14 @@ async function decide(approved: boolean) {
 }
 
 async function switchAccount() {
+    if (busy.value !== null) return;
+    busy.value = 'switch';
     error.value = '';
     try {
         await session.signOut(buildLoginPath(route.fullPath));
     } catch (cause) {
         error.value = describe(cause);
+        busy.value = null;
     }
 }
 </script>
@@ -228,16 +240,25 @@ async function switchAccount() {
 }
 
 .consent__switch {
-    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 8px;
     font: inherit;
     font-size: var(--cp-text-sm);
     color: var(--cp-accent);
     background: none;
     border: 0;
+    border-radius: var(--cp-radius-sm);
     cursor: pointer;
 
     &:hover {
         text-decoration: underline;
+    }
+
+    &:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
     }
 }
 

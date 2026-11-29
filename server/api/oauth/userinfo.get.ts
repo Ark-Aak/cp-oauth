@@ -79,8 +79,11 @@ export default defineEventHandler(event =>
             if (scopes.includes('openid')) response.sub = user.id;
             if (scopes.includes('profile')) {
                 response.username = user.username;
+                response.preferred_username = user.username;
                 response.display_name = user.displayName;
+                if (user.displayName) response.name = user.displayName;
                 response.avatar_url = user.avatarUrl;
+                if (user.avatarUrl) response.picture = user.avatarUrl;
                 response.bio = user.bio;
             }
             if (scopes.includes('email')) {

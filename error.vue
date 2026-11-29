@@ -9,7 +9,7 @@
                     {{ t('common.errorPage.home') }}
                 </el-button>
                 <el-button
-                    v-if="status === 403 || status === 401"
+                    v-if="status === 401 || (status === 403 && !user)"
                     @click="handleError({ redirect: '/login' })"
                 >
                     {{ t('common.actions.signIn') }}

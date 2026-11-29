@@ -62,7 +62,7 @@ const route = useRoute();
 const { describe } = useApiError();
 const hydrated = useHydrated();
 
-useHead({ title: t('auth.forgot.title') });
+useHead(() => ({ title: t('auth.forgot.title') }));
 
 const redirect = computed(() =>
     getSafeRedirectTarget(route.query.redirect as string | undefined, '/profile')
@@ -77,6 +77,7 @@ const error = ref('');
 const sent = ref(false);
 
 async function submit() {
+    if (busy.value || !email.value.trim()) return;
     busy.value = true;
     error.value = '';
     try {

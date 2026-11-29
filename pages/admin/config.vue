@@ -171,7 +171,8 @@ const { t } = useI18n();
 const api = useApi();
 const { describe, read } = useApiError();
 const publicConfig = usePublicConfig();
-const origin = useRequestURL().origin;
+const runtime = useRuntimeConfig();
+const origin = runtime.public.siteOrigin || useRequestURL().origin;
 
 useHead({ title: t('common.nav.adminConfig') });
 
@@ -324,6 +325,11 @@ const patch = computed<AdminConfigPatch>(() => {
     return body;
 });
 const dirty = computed(() => Object.keys(patch.value).length > 0);
+
+onBeforeRouteLeave(() => {
+    if (!dirty.value || saving.value) return true;
+    return window.confirm(t('admin.config.unsaved'));
+});
 
 async function save() {
     if (!dirty.value) return;

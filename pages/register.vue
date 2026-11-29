@@ -23,7 +23,7 @@
             :challenge-id="mfa.challengeId"
             :method="mfa.method"
             @done="finish"
-            @cancel="mfa = null"
+            @cancel="cancelMfa"
         />
 
         <template v-else-if="proofPlatform">
@@ -36,7 +36,10 @@
                 :busy="busy"
                 :error="error"
                 @submit="verifyProof"
-                @back="proofChallenge = null"
+                @back="
+                    proofChallenge = null;
+                    error = '';
+                "
             />
             <form
                 v-else
@@ -210,7 +213,7 @@ const { config } = usePublicConfig();
 const { complete } = useAuthFlow();
 const hydrated = useHydrated();
 
-useHead({ title: t('common.actions.createAccount') });
+useHead(() => ({ title: t('common.actions.createAccount') }));
 
 const redirect = computed(() =>
     getSafeRedirectTarget(route.query.redirect as string | undefined, '/profile')
@@ -254,6 +257,13 @@ async function finish(result: AuthResult) {
     if (pending) mfa.value = pending;
 }
 
+function cancelMfa() {
+    mfa.value = null;
+    registerToken.value = '';
+    proofToken.value = '';
+    error.value = '';
+}
+
 /* Local account */
 const username = ref('');
 const email = ref('');
@@ -281,14 +291,18 @@ watch(username, value => {
             ? t('auth.register.usernameRule')
             : '';
 });
+watch(email, () => {
+    errors.email = '';
+});
 watch(password, value => {
     errors.password = value && !passwordValid.value ? t('auth.passwordRule') : '';
 });
 
 async function submit() {
-    if (!valid.value || busy.value) return;
+    if (!valid.value || busy.value || (config.value.capEnabled && !registerToken.value)) return;
     busy.value = true;
     error.value = '';
+    for (const key of Object.keys(errors)) errors[key] = '';
     try {
         await finish(
             await api<AuthResult>('/api/auth/register', {
@@ -330,17 +344,28 @@ function enterProof(platform: ProofPlatform) {
     proofPlatform.value = platform;
     proofUid.value = '';
     proofChallenge.value = null;
+    registerToken.value = '';
+    proofToken.value = '';
     error.value = '';
 }
 
 function leaveProof() {
     proofPlatform.value = null;
     proofChallenge.value = null;
+    proofToken.value = '';
     error.value = '';
 }
 
 async function requestProof() {
-    if (!proofPlatform.value) return;
+    if (
+        busy.value ||
+        !proofPlatform.value ||
+        !proofUid.value.trim() ||
+        proofUidInvalid.value ||
+        (config.value.capEnabled && !proofToken.value)
+    ) {
+        return;
+    }
     busy.value = true;
     error.value = '';
     try {
@@ -364,7 +389,7 @@ async function requestProof() {
 }
 
 async function verifyProof(credential: string) {
-    if (!proofPlatform.value || !proofChallenge.value) return;
+    if (busy.value || !proofPlatform.value || !proofChallenge.value) return;
     busy.value = true;
     error.value = '';
     try {

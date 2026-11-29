@@ -23,6 +23,7 @@
                             :key="client.id"
                             class="developer__row"
                             :class="{ 'is-selected': client.id === selected?.id }"
+                            @click="selectRow($event, client.id)"
                         >
                             <div class="cp-rows__main">
                                 <button
@@ -58,7 +59,11 @@
                                 </span>
                             </div>
                             <div class="cp-rows__end">
-                                <el-button size="small" @click="openEdit(client)">
+                                <el-button
+                                    size="small"
+                                    :disabled="!hydrated || deleting === client.id"
+                                    @click="openEdit(client)"
+                                >
                                     {{ t('common.actions.edit') }}
                                 </el-button>
                                 <el-button
@@ -66,6 +71,7 @@
                                     plain
                                     size="small"
                                     :loading="deleting === client.id"
+                                    :disabled="!hydrated || Boolean(deleting)"
                                     @click="remove(client)"
                                 >
                                     {{ t('common.actions.delete') }}
@@ -206,6 +212,12 @@ const selected = computed(
         clients.value?.find(client => client.id === selectedId.value) ?? clients.value?.[0] ?? null
 );
 
+function selectRow(event: MouseEvent, id: string) {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, .cp-code')) return;
+    selectedId.value = id;
+}
+
 const endpoints = computed(() =>
     discovery.value
         ? [
@@ -316,6 +328,7 @@ async function remove(client: OAuthClient) {
 <style scoped lang="scss">
 .developer__row {
     align-items: flex-start;
+    cursor: pointer;
     box-shadow: inset 2px 0 0 transparent;
     transition: box-shadow 120ms ease-in-out;
 

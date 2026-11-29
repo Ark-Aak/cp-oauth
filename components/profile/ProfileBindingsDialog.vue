@@ -5,6 +5,8 @@
         width="min(520px, calc(100vw - 32px))"
         append-to-body
         :close-on-click-modal="false"
+        :close-on-press-escape="!busy"
+        :show-close="!busy"
         @update:model-value="value => !value && close()"
     >
         <template v-if="platform">
@@ -17,7 +19,10 @@
                 :busy="busy"
                 :error="error"
                 @submit="verify"
-                @back="challenge = null"
+                @back="
+                    challenge = null;
+                    error = '';
+                "
             />
             <form v-else class="bind-dialog" method="post" novalidate @submit.prevent="request">
                 <p class="cp-help">{{ t(`connections.link.intro.${platform}`) }}</p>

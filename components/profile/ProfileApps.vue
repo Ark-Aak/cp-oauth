@@ -43,6 +43,7 @@
                                 plain
                                 size="small"
                                 :loading="revoking === app.clientId"
+                                :disabled="Boolean(revoking)"
                                 @click="revoke(app)"
                             >
                                 {{ t('account.apps.revoke') }}
@@ -148,6 +149,10 @@ async function revoke(app: AuthorizedApp) {
 @media (max-width: 767px) {
     .apps__facts {
         width: 100%;
+
+        .cp-num {
+            text-align: left;
+        }
     }
 }
 </style>

@@ -10,7 +10,7 @@
             :challenge-id="mfa.challengeId"
             :method="mfa.method"
             @done="finish"
-            @cancel="mfa = null"
+            @cancel="cancelMfa"
         />
 
         <template v-else-if="mode === 'luogu'">
@@ -23,7 +23,10 @@
                 :busy="busy"
                 :error="error"
                 @submit="verifyLuogu"
-                @back="luoguChallenge = null"
+                @back="
+                    luoguChallenge = null;
+                    error = '';
+                "
             />
             <form v-else class="login-form" method="post" novalidate @submit.prevent="requestLuogu">
                 <AuthField
@@ -74,7 +77,8 @@
                     type="email"
                     autocomplete="username webauthn"
                     inputmode="email"
-                    :disabled="!hydrated || busy"
+                    autofocus
+                    :disabled="!hydrated || anyBusy"
                 />
             </AuthField>
             <AuthField :label="t('auth.fields.password')">
@@ -84,12 +88,13 @@
                 <template #default="{ id }">
                     <el-input
                         :id="id"
+                        ref="passwordInput"
                         v-model="password"
                         name="password"
                         type="password"
                         autocomplete="current-password"
                         show-password
-                        :disabled="!hydrated || busy"
+                        :disabled="!hydrated || anyBusy"
                     />
                 </template>
             </AuthField>
@@ -100,9 +105,7 @@
                 type="primary"
                 native-type="submit"
                 :loading="busy"
-                :disabled="
-                    !hydrated || !email.trim() || !password || (config.capEnabled && !loginToken)
-                "
+                :disabled="!hydrated || anyBusy || !canSubmitPassword"
             >
                 {{ t('common.actions.signIn') }}
             </el-button>
@@ -114,7 +117,7 @@
                     v-if="passkeyAvailable"
                     class="login-alternatives__button"
                     :loading="passkeyBusy"
-                    :disabled="busy"
+                    :disabled="anyBusy"
                     @click="signInWithPasskey"
                 >
                     <KeyRound :size="16" :stroke-width="1.75" aria-hidden="true" />
@@ -124,10 +127,14 @@
                     mode="login"
                     :redirect="redirect"
                     :cap-token="loginToken"
-                    :disabled="busy"
+                    :disabled="anyBusy"
                     @used="resetLoginCap"
                 />
-                <el-button class="login-alternatives__button" :disabled="busy" @click="enterLuogu">
+                <el-button
+                    class="login-alternatives__button"
+                    :disabled="anyBusy"
+                    @click="enterLuogu"
+                >
                     <CpPlatformMark platform="luogu" :label="false" />
                     <span>{{ t('auth.login.luogu') }}</span>
                 </el-button>
@@ -165,7 +172,7 @@ const { config } = usePublicConfig();
 const { complete } = useAuthFlow();
 const hydrated = useHydrated();
 
-useHead({ title: t('common.actions.signIn') });
+useHead(() => ({ title: t('common.actions.signIn') }));
 
 const redirect = computed(() =>
     getSafeRedirectTarget(route.query.redirect as string | undefined, '/profile')
@@ -210,18 +217,31 @@ async function finish(result: AuthResult) {
     }
 }
 
+function cancelMfa() {
+    mfa.value = null;
+    loginToken.value = '';
+    luoguToken.value = '';
+    error.value = '';
+}
+
 /* Email and password */
 const email = ref('');
 const password = ref('');
+const passwordInput = ref<{ focus?: () => void } | null>(null);
 const loginToken = ref('');
 const loginCap = ref<{ reset: () => void } | null>(null);
+const passkeyBusy = ref(false);
+const anyBusy = computed(() => busy.value || passkeyBusy.value);
+const canSubmitPassword = computed(() =>
+    Boolean(email.value.trim() && password.value && (!config.value.capEnabled || loginToken.value))
+);
 
 function resetLoginCap() {
     loginCap.value?.reset();
 }
 
 async function submitPassword() {
-    if (busy.value) return;
+    if (anyBusy.value || !canSubmitPassword.value) return;
     busy.value = true;
     error.value = '';
     try {
@@ -239,6 +259,7 @@ async function submitPassword() {
     } catch (cause) {
         error.value = describe(cause);
         password.value = '';
+        void nextTick(() => passwordInput.value?.focus?.());
     } finally {
         busy.value = false;
         resetLoginCap();
@@ -246,10 +267,10 @@ async function submitPassword() {
 }
 
 /* Passkey */
-const passkeyBusy = ref(false);
 const passkeyAvailable = computed(() => hydrated.value && isPasskeySupported());
 
 async function signInWithPasskey() {
+    if (anyBusy.value) return;
     passkeyBusy.value = true;
     error.value = '';
     try {
@@ -291,16 +312,27 @@ const luoguUidInvalid = computed(
 
 function enterLuogu() {
     mode.value = 'luogu';
+    loginToken.value = '';
+    luoguToken.value = '';
     error.value = '';
 }
 
 function leaveLuogu() {
     mode.value = 'password';
     luoguChallenge.value = null;
+    luoguToken.value = '';
     error.value = '';
 }
 
 async function requestLuogu() {
+    if (
+        busy.value ||
+        !luoguUid.value.trim() ||
+        luoguUidInvalid.value ||
+        (config.value.capEnabled && !luoguToken.value)
+    ) {
+        return;
+    }
     busy.value = true;
     error.value = '';
     try {
@@ -324,7 +356,7 @@ async function requestLuogu() {
 }
 
 async function verifyLuogu(pasteId: string) {
-    if (!luoguChallenge.value) return;
+    if (busy.value || !luoguChallenge.value) return;
     busy.value = true;
     error.value = '';
     try {

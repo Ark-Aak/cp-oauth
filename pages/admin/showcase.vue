@@ -224,6 +224,7 @@ const createError = ref('');
 const fieldErrors = ref<Record<string, string>>({});
 
 async function create() {
+    if (busy.value || !form.name.trim() || !form.url.trim()) return;
     busy.value = true;
     createError.value = '';
     fieldErrors.value = {};
@@ -245,7 +246,10 @@ async function create() {
     } catch (cause) {
         const info = read(cause);
         fieldErrors.value = info.fields;
-        if (!Object.keys(info.fields).length) createError.value = describe(cause);
+        const hasVisibleFieldError = ['name', 'url', 'iconUrl'].some(key =>
+            Object.hasOwn(info.fields, key)
+        );
+        if (!hasVisibleFieldError) createError.value = describe(cause);
     } finally {
         busy.value = false;
     }

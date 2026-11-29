@@ -34,6 +34,12 @@ export function useAuthFlow() {
             return null;
         }
         await session.refresh();
+        if ('authenticated' in result && session.user && !session.user.value) {
+            throw createError({
+                statusCode: 503,
+                message: 'Unable to load signed-in session; please try again'
+            });
+        }
         if ('bound' in result && result.avatarSuggestion)
             linkedAvatar.offer(result.avatarSuggestion);
         if ('authenticated' in result) await preferences.applyAccount();

@@ -63,7 +63,9 @@
                             <el-switch
                                 v-model="publicCpStats"
                                 :aria-label="t('account.privacy.cpStats')"
-                                :disabled="!hydrated || saving"
+                                :disabled="
+                                    !hydrated || saving || bindingsPending || Boolean(bindingsError)
+                                "
                             />
                         </div>
                         <div class="privacy-form__switch">
@@ -76,7 +78,9 @@
                             <el-switch
                                 v-model="publicRatingHistory"
                                 :aria-label="t('account.privacy.ratingHistory')"
-                                :disabled="!hydrated || saving"
+                                :disabled="
+                                    !hydrated || saving || bindingsPending || Boolean(bindingsError)
+                                "
                             />
                         </div>
                     </div>
@@ -90,7 +94,9 @@
                             type="primary"
                             native-type="submit"
                             :loading="saving"
-                            :disabled="!hydrated || !dirty"
+                            :disabled="
+                                !hydrated || !dirty || bindingsPending || Boolean(bindingsError)
+                            "
                         >
                             {{ t('common.actions.saveChanges') }}
                         </el-button>
@@ -135,7 +141,7 @@
                     </div>
                     <div class="privacy-card__preview" :class="{ 'is-dark': cardTheme === 'dark' }">
                         <img
-                            :src="cardPath"
+                            :src="cardPreviewPath"
                             :width="cardWidth"
                             :alt="t('account.privacy.cardAlt', { username: me.username })"
                         />
@@ -158,7 +164,8 @@
 import type { LinkedAccount, MeResponse } from '~/types/api';
 import type { Platform } from '~/utils/platforms';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const colorMode = useColorMode();
 const api = useApi();
 const { describe } = useApiError();
 const hydrated = useHydrated();
@@ -182,6 +189,7 @@ const publicCpStats = ref(false);
 const publicRatingHistory = ref(false);
 const saving = ref(false);
 const saveError = ref('');
+const cardVersion = ref(0);
 
 function reset() {
     publicPlatforms.value = [...me.value.publicLinkedPlatforms];
@@ -190,6 +198,13 @@ function reset() {
     saveError.value = '';
 }
 reset();
+
+watch(
+    () => [me.value.publicLinkedPlatforms, me.value.publicCpStats, me.value.publicRatingHistory],
+    () => {
+        if (!dirty.value && !saving.value) reset();
+    }
+);
 
 function togglePlatform(platform: Platform, on: boolean) {
     publicPlatforms.value = on
@@ -203,6 +218,7 @@ const effectivePlatforms = computed(() =>
 );
 
 const dirty = computed(() => {
+    if (bindingsPending.value || bindingsError.value) return false;
     const saved = me.value.publicLinkedPlatforms
         .filter(item => linkedSet.value.has(item))
         .sort()
@@ -215,6 +231,7 @@ const dirty = computed(() => {
 });
 
 async function save() {
+    if (saving.value || !dirty.value || bindingsPending.value || bindingsError.value) return;
     saving.value = true;
     saveError.value = '';
     try {
@@ -229,6 +246,7 @@ async function save() {
             })
         );
         reset();
+        cardVersion.value++;
         ElMessage.success(t('common.states.saved'));
     } catch (error) {
         saveError.value = describe(error);
@@ -238,8 +256,10 @@ async function save() {
 }
 
 /* Embeddable card */
-const cardTheme = ref<'light' | 'dark'>('light');
-const cardLang = ref<'en' | 'zh' | 'ja'>('en');
+const cardTheme = ref<'light' | 'dark'>(colorMode.value === 'dark' ? 'dark' : 'light');
+const cardLang = ref<'en' | 'zh' | 'ja'>(
+    (['en', 'zh', 'ja'].includes(locale.value) ? locale.value : 'en') as 'en' | 'zh' | 'ja'
+);
 const cardWidth = ref(480);
 const themeOptions = computed(() => [
     { label: t('common.preferences.light'), value: 'light' },
@@ -259,6 +279,9 @@ const cardPath = computed(() => {
     });
     return `/api/users/${encodeURIComponent(me.value.username)}/card.svg?${query}`;
 });
+const cardPreviewPath = computed(() =>
+    cardVersion.value ? `${cardPath.value}&v=${cardVersion.value}` : cardPath.value
+);
 const cardUrl = computed(() => `${origin}${cardPath.value}`);
 const profileUrl = computed(() => `${origin}/user/${encodeURIComponent(me.value.username)}`);
 const markdownSnippet = computed(
@@ -371,6 +394,10 @@ const htmlSnippet = computed(
     background: var(--cp-sunken);
     border: 1px solid var(--cp-line);
     border-radius: var(--cp-radius-sm);
+
+    &.is-dark {
+        background: #0d1117;
+    }
 
     img {
         max-width: none;

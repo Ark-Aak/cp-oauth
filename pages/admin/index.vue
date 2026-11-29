@@ -59,9 +59,14 @@
                         <div class="cp-rows__end">
                             <el-dropdown
                                 trigger="click"
+                                :disabled="busy !== null"
                                 @command="(command: string) => act(item, command)"
                             >
-                                <el-button size="small" :loading="busy === item.id">
+                                <el-button
+                                    size="small"
+                                    :loading="busy === item.id"
+                                    :disabled="busy !== null"
+                                >
                                     {{ t('admin.users.actions') }}
                                 </el-button>
                                 <template #dropdown>
@@ -149,6 +154,12 @@ const { data, pending, error, refresh } = await useAsyncData(
     { watch: [query, page] }
 );
 
+watch(data, value => {
+    if (value && value.users.length === 0 && value.total > 0 && page.value > 1) {
+        goToPage(Math.max(1, Math.ceil(value.total / value.pageSize)));
+    }
+});
+
 function applySearch() {
     const value = search.value.trim();
     void router.replace({ query: { ...(value ? { search: value } : {}) } });
@@ -200,11 +211,23 @@ async function act(item: AdminUser, command: string) {
             self
         );
     } else if (command === 'verify') {
-        await run(item, () =>
-            api(`/api/admin/users/${item.id}`, {
-                method: 'PATCH',
-                body: { emailVerified: !item.emailVerified }
-            })
+        if (item.emailVerified) {
+            ok = await confirm(
+                `${name} (@${item.username})`,
+                t('admin.users.markUnverified'),
+                t('admin.users.markUnverified')
+            );
+            if (!ok) return;
+        }
+        await run(
+            item,
+            () =>
+                api(`/api/admin/users/${item.id}`, {
+                    method: 'PATCH',
+                    body: { emailVerified: !item.emailVerified }
+                }),
+            false,
+            self
         );
     } else if (command === 'delete') {
         ok = await confirm(
@@ -218,7 +241,12 @@ async function act(item: AdminUser, command: string) {
     }
 }
 
-async function run(item: AdminUser, task: () => Promise<unknown>, signsOut = false) {
+async function run(
+    item: AdminUser,
+    task: () => Promise<unknown>,
+    signsOut = false,
+    syncSelf = false
+) {
     busy.value = item.id;
     try {
         await task();
@@ -226,6 +254,9 @@ async function run(item: AdminUser, task: () => Promise<unknown>, signsOut = fal
             await session.refresh();
             await navigateTo(session.user.value ? '/' : '/login');
             return;
+        }
+        if (syncSelf) {
+            await session.refresh();
         }
         ElMessage.success(t('common.states.saved'));
         await refresh();

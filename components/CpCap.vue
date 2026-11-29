@@ -2,7 +2,7 @@
     <div v-if="config.capEnabled" class="cp-cap">
         <cap-widget
             v-if="ready"
-            :key="capLang"
+            :key="`${props.action}:${capLang}`"
             ref="widget"
             class="cp-cap__widget"
             :data-cap-api-endpoint="endpoint"
@@ -115,6 +115,18 @@ onMounted(() => {
     void mountWidget();
 });
 
+onBeforeUnmount(() => {
+    token.value = '';
+});
+
+watch(
+    () => props.action,
+    () => {
+        token.value = '';
+        failed.value = false;
+    }
+);
+
 watch(
     () => config.value.capEnabled,
     enabled => {
@@ -169,13 +181,14 @@ defineExpose({ reset });
 }
 
 .cp-cap__retry {
-    padding: 0;
-    margin-left: var(--cp-space-2);
+    padding: 4px 8px;
+    margin-left: var(--cp-space-1);
     font: inherit;
     color: var(--cp-accent);
     text-decoration: underline;
     cursor: pointer;
     background: none;
     border: 0;
+    border-radius: var(--cp-radius-sm);
 }
 </style>

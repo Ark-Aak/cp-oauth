@@ -39,7 +39,8 @@ export interface OidcIdTokenUser {
     emailVerified: boolean;
 }
 
-let cachedKeySet: OidcKeySet | null = null;
+const OIDC_KEY_CACHE_TTL_MS = 5 * 60 * 1000;
+let cachedKeySet: { value: OidcKeySet; expiresAt: number } | null = null;
 
 export function clearOidcKeyCache(): void {
     cachedKeySet = null;
@@ -151,7 +152,10 @@ export function buildJwksDocument(keys: readonly OidcKeyRecord[]): { keys: OidcP
 }
 
 export async function getActiveOidcKeySet(): Promise<OidcKeySet> {
-    if (cachedKeySet) return cachedKeySet;
+    const now = Date.now();
+    if (cachedKeySet && cachedKeySet.expiresAt > now) {
+        return cachedKeySet.value;
+    }
 
     const encryptionKey = getDataEncryptionKey();
     const existing = await prisma.systemConfig.findUnique({
@@ -160,10 +164,11 @@ export async function getActiveOidcKeySet(): Promise<OidcKeySet> {
     });
     if (existing?.value) {
         try {
-            cachedKeySet = parseOidcKeySet(
+            const keySet = parseOidcKeySet(
                 decryptSecret(existing.value, OIDC_SIGNING_KEY_CONTEXT, encryptionKey)
             );
-            return cachedKeySet;
+            cachedKeySet = { value: keySet, expiresAt: now + OIDC_KEY_CACHE_TTL_MS };
+            return keySet;
         } catch {
             throw createError({
                 statusCode: 503,
@@ -179,9 +184,16 @@ export async function getActiveOidcKeySet(): Promise<OidcKeySet> {
             select: { value: true }
         });
         if (current?.value) {
-            return parseOidcKeySet(
-                decryptSecret(current.value, OIDC_SIGNING_KEY_CONTEXT, encryptionKey)
-            );
+            try {
+                return parseOidcKeySet(
+                    decryptSecret(current.value, OIDC_SIGNING_KEY_CONTEXT, encryptionKey)
+                );
+            } catch {
+                throw createError({
+                    statusCode: 503,
+                    message: 'OIDC signing key is unavailable'
+                });
+            }
         }
         const record = generateOidcKeyRecord();
         const keySet: OidcKeySet = { activeKid: record.kid, keys: [record] };
@@ -198,7 +210,7 @@ export async function getActiveOidcKeySet(): Promise<OidcKeySet> {
         return keySet;
     });
 
-    cachedKeySet = initialized;
+    cachedKeySet = { value: initialized, expiresAt: Date.now() + OIDC_KEY_CACHE_TTL_MS };
     return initialized;
 }
 

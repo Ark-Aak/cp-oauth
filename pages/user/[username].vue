@@ -33,50 +33,54 @@
                     </p>
                     <template v-else>
                         <PublicRatingChart :history="ratedHistory" />
-                        <table class="profile-page__table">
-                            <caption class="cp-sr-only">
-                                {{
-                                    t('public.user.recentChanges')
-                                }}
-                            </caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col">{{ t('public.user.columns.contest') }}</th>
-                                    <th scope="col">{{ t('public.user.columns.date') }}</th>
-                                    <th scope="col" class="is-num">
-                                        {{ t('public.user.columns.place') }}
-                                    </th>
-                                    <th scope="col" class="is-num">
-                                        {{ t('public.user.columns.rating') }}
-                                    </th>
-                                    <th scope="col" class="is-num">
-                                        {{ t('public.user.columns.change') }}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="item in recentChanges"
-                                    :key="`${item.resource}-${item.contest_id}-${item.handle}`"
-                                >
-                                    <td>
-                                        <span class="profile-page__event">{{ item.event }}</span>
-                                        <span class="profile-page__resource">{{
-                                            item.resource_name
-                                        }}</span>
-                                    </td>
-                                    <td>{{ date(item.date) }}</td>
-                                    <td class="is-num cp-num">{{ number(item.place) }}</td>
-                                    <td class="is-num cp-num">{{ number(item.new_rating) }}</td>
-                                    <td
-                                        class="is-num cp-num"
-                                        :class="deltaClass(item.rating_change)"
+                        <div class="profile-page__table-wrap">
+                            <table class="profile-page__table">
+                                <caption class="cp-sr-only">
+                                    {{
+                                        t('public.user.recentChanges')
+                                    }}
+                                </caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">{{ t('public.user.columns.contest') }}</th>
+                                        <th scope="col">{{ t('public.user.columns.date') }}</th>
+                                        <th scope="col" class="is-num">
+                                            {{ t('public.user.columns.place') }}
+                                        </th>
+                                        <th scope="col" class="is-num">
+                                            {{ t('public.user.columns.rating') }}
+                                        </th>
+                                        <th scope="col" class="is-num">
+                                            {{ t('public.user.columns.change') }}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        v-for="item in recentChanges"
+                                        :key="`${item.resource}-${item.contest_id}-${item.handle}`"
                                     >
-                                        {{ signed(item.rating_change) }}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                                        <td>
+                                            <span class="profile-page__event">{{
+                                                item.event
+                                            }}</span>
+                                            <span class="profile-page__resource">{{
+                                                item.resource_name
+                                            }}</span>
+                                        </td>
+                                        <td>{{ date(item.date) }}</td>
+                                        <td class="is-num cp-num">{{ number(item.place) }}</td>
+                                        <td class="is-num cp-num">{{ number(item.new_rating) }}</td>
+                                        <td
+                                            class="is-num cp-num"
+                                            :class="deltaClass(item.rating_change)"
+                                        >
+                                            {{ signed(item.rating_change) }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </template>
                 </CpSheet>
             </div>
@@ -190,21 +194,29 @@ const { data, error } = await useAsyncData(
     { watch: [username] }
 );
 
-if (error.value) {
-    const status = readApiError(error.value).status;
-    throw createError({
+function toProfileError(cause: unknown) {
+    const status = readApiError(cause).status;
+    return createError({
         statusCode: status === 404 ? 404 : status || 500,
         statusMessage: status === 404 ? 'User not found' : 'Profile unavailable',
         fatal: true
     });
 }
 
+if (error.value) {
+    throw toProfileError(error.value);
+}
+
+watch(error, value => {
+    if (value) showError(toProfileError(value));
+});
+
 const profile = computed(() => data.value as PublicProfileResponse);
-const name = computed(() => profile.value.displayName || profile.value.username);
-const isOwner = computed(() => user.value?.id === profile.value.id);
+const name = computed(() => profile.value?.displayName || profile.value?.username || '');
+const isOwner = computed(() => Boolean(profile.value && user.value?.id === profile.value.id));
 
 const ratedHistory = computed(() =>
-    (profile.value.ratingHistory ?? []).filter(item => typeof item.new_rating === 'number')
+    (profile.value?.ratingHistory ?? []).filter(item => typeof item.new_rating === 'number')
 );
 const recentChanges = computed(() =>
     ratedHistory.value
@@ -215,7 +227,7 @@ const recentChanges = computed(() =>
 
 useHead(() => ({
     title: name.value,
-    meta: profile.value.bio ? [{ name: 'description', content: profile.value.bio }] : []
+    meta: profile.value?.bio ? [{ name: 'description', content: profile.value.bio }] : []
 }));
 
 function platformUrl(account: PublicLinkedAccount): string | null {
@@ -430,8 +442,7 @@ function deltaClass(value: number | null): string {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .profile-page__table {
-        display: block;
+    .profile-page__table-wrap {
         overflow-x: auto;
     }
 }

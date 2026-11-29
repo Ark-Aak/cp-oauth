@@ -23,9 +23,13 @@ export function usePreferences() {
         }))
     );
 
+    let persistSeq = 0;
+
     async function persist(patch: Partial<Pick<MeResponse, 'theme' | 'locale'>>) {
+        const seq = ++persistSeq;
         try {
-            setUser(await api<MeResponse>('/api/auth/me', { method: 'PATCH', body: patch }));
+            const next = await api<MeResponse>('/api/auth/me', { method: 'PATCH', body: patch });
+            if (seq === persistSeq) setUser(next);
         } catch {
             // The local choice still applies; the account keeps its previous value.
         }

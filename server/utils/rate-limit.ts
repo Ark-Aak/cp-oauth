@@ -1,16 +1,32 @@
 import { createHmac } from 'node:crypto';
-import { createError, getRequestIP, setHeader, type H3Event } from 'h3';
+import { createError, getHeader, setHeader, type H3Event } from 'h3';
 import { getRedis } from '~/server/utils/redis';
 import { securityRedis } from '~/server/utils/security';
 
-type RateAction = 'login' | 'register' | 'email' | 'challenge' | 'mfa';
+type RateAction = 'login' | 'register' | 'email' | 'challenge' | 'mfa' | 'cap';
 const LIMITS: Record<RateAction, { window: number; ip: number; principal?: number }> = {
     login: { window: 900, ip: 60, principal: 10 },
     register: { window: 3600, ip: 10 },
     email: { window: 3600, ip: 20, principal: 3 },
     challenge: { window: 600, ip: 30, principal: 5 },
-    mfa: { window: 600, ip: 60, principal: 5 }
+    mfa: { window: 600, ip: 60, principal: 5 },
+    cap: { window: 600, ip: 120 }
 };
+
+function getClientIp(event: H3Event, trustProxy: boolean): string {
+    if (trustProxy) {
+        const forwarded = getHeader(event, 'x-forwarded-for');
+        if (forwarded) {
+            const entries = forwarded
+                .split(',')
+                .map(entry => entry.trim())
+                .filter(Boolean);
+            const rightmost = entries.at(-1);
+            if (rightmost) return rightmost;
+        }
+    }
+    return event.node.req.socket?.remoteAddress || 'unknown';
+}
 
 export async function enforceRateLimit(
     event: H3Event,
@@ -19,10 +35,7 @@ export async function enforceRateLimit(
 ): Promise<void> {
     const config = useRuntimeConfig();
     const trustProxy = String(config.trustProxy) === 'true';
-    const ip =
-        (trustProxy
-            ? getRequestIP(event, { xForwardedFor: true })
-            : event.node.req.socket?.remoteAddress) || 'unknown';
+    const ip = getClientIp(event, trustProxy);
     const limit = LIMITS[action];
     const identities = [`ip:${ip}`];
     if (principal && limit.principal) identities.push(`principal:${principal}`);
