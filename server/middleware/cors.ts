@@ -5,7 +5,8 @@ const PUBLIC_PROTOCOL_ROUTES: Record<string, { method: 'GET' | 'POST'; headers: 
     '/api/oauth/revoke': { method: 'POST', headers: 'Content-Type' },
     '/api/oauth/userinfo': { method: 'GET', headers: 'Authorization' },
     '/.well-known/openid-configuration': { method: 'GET', headers: 'Accept' },
-    '/.well-known/oauth-authorization-server': { method: 'GET', headers: 'Accept' }
+    '/.well-known/oauth-authorization-server': { method: 'GET', headers: 'Accept' },
+    '/.well-known/jwks.json': { method: 'GET', headers: 'Accept' }
 };
 
 export default defineEventHandler(event => {

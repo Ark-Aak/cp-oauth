@@ -125,6 +125,9 @@ export interface OAuthAuthorizationResponse {
     state: string | null;
     codeChallenge: string | null;
     codeChallengeMethod: string | null;
+    nonce: string | null;
+    autoApproved?: boolean;
+    redirect?: string;
 }
 
 export interface PasskeySummary {

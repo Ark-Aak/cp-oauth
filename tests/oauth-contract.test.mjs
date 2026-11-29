@@ -53,10 +53,51 @@ test('scopes must be a non-empty collection of registry-owned names, and need no
 });
 
 test('authorization scopes deduplicate in request order and preserve an empty state', () => {
-    const parsed = parseOAuthAuthorizationQuery({ ...query, extension: 'ignored' });
+    const parsed = parseOAuthAuthorizationQuery({
+        ...query,
+        nonce: 'oidc-nonce-1',
+        prompt: 'consent',
+        extension: 'ignored'
+    });
     assert.deepEqual(parsed.scopes, ['profile', 'email']);
     assert.equal(parsed.state, '');
     assert.equal(parsed.codeChallenge, undefined);
+    assert.equal(parsed.nonce, 'oidc-nonce-1');
+    assert.equal(parsed.prompt, 'consent');
+});
+
+test('authorization query and consent validate nonce and prompt values', () => {
+    assert.throws(() => parseOAuthAuthorizationQuery({ ...query, nonce: '' }), {
+        code: 'invalid_request'
+    });
+    assert.throws(() => parseOAuthAuthorizationQuery({ ...query, nonce: 'a'.repeat(513) }), {
+        code: 'invalid_request'
+    });
+    assert.throws(() => parseOAuthAuthorizationQuery({ ...query, prompt: 'invalid' }), {
+        code: 'invalid_request'
+    });
+    for (const prompt of ['none', 'consent', 'login', 'select_account']) {
+        assert.equal(parseOAuthAuthorizationQuery({ ...query, prompt }).prompt, prompt);
+    }
+    const consentWithNonce = parseOAuthAuthorizationConsent({
+        client_id: query.client_id,
+        redirect_uri: query.redirect_uri,
+        scopes: ['openid'],
+        approved: true,
+        nonce: 'oidc-nonce-2'
+    });
+    assert.equal(consentWithNonce.nonce, 'oidc-nonce-2');
+    assert.throws(
+        () =>
+            parseOAuthAuthorizationConsent({
+                client_id: query.client_id,
+                redirect_uri: query.redirect_uri,
+                scopes: ['openid'],
+                approved: true,
+                nonce: ''
+            }),
+        { code: 'invalid_request' }
+    );
 });
 
 test('authorization query rejects repeated and non-scalar parameters', () => {

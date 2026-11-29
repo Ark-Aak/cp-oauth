@@ -36,11 +36,15 @@ export default defineEventHandler(event =>
                     const deletedCodes = await tx.oAuthAuthorizationCode.deleteMany({
                         where: { userId: auth.userId, clientId, used: false }
                     });
+                    const deletedConsents = await tx.oAuthConsent.deleteMany({
+                        where: { userId: auth.userId, clientId }
+                    });
                     return {
                         success: true,
                         deletedAccessTokens: deletedAccess.count,
                         revokedRefreshTokens: deletedRefresh.count,
-                        deletedAuthorizationCodes: deletedCodes.count
+                        deletedAuthorizationCodes: deletedCodes.count,
+                        deletedConsents: deletedConsents.count
                     };
                 },
                 { maxWait: 10000, timeout: 15000 }

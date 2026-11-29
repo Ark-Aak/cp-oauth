@@ -1,8 +1,7 @@
 import prisma from '~/server/utils/prisma';
 import { getAuthContext } from '~/server/utils/auth';
-import { hashToken } from '~/server/utils/token-hash';
 import {
-    generateCode,
+    createOAuthAuthorizationCode,
     handleOAuthRequest,
     OAuthProtocolError,
     withOAuthGrantLock
@@ -26,8 +25,7 @@ export default defineEventHandler(event =>
             }
 
             const auth = getAuthContext(event);
-            const code = generateCode();
-            await prisma.$transaction(async tx => {
+            const code = await prisma.$transaction(async tx => {
                 await withOAuthGrantLock(tx, auth.userId, request.clientId);
                 const client = await tx.oAuthClient.findUnique({
                     where: { clientId: request.clientId }
@@ -52,20 +50,36 @@ export default defineEventHandler(event =>
                         data: { reason: 'email_not_verified' }
                     });
                 }
-                await tx.oAuthAuthorizationCode.create({
-                    data: {
-                        codeHash: hashToken(code),
-                        clientId: request.clientId,
+
+                const existingConsent = await tx.oAuthConsent.findUnique({
+                    where: {
+                        userId_clientId: { userId: auth.userId, clientId: request.clientId }
+                    },
+                    select: { scopes: true }
+                });
+                const mergedScopes = [
+                    ...new Set([...(existingConsent?.scopes ?? []), ...request.scopes])
+                ];
+                await tx.oAuthConsent.upsert({
+                    where: {
+                        userId_clientId: { userId: auth.userId, clientId: request.clientId }
+                    },
+                    update: { scopes: mergedScopes },
+                    create: {
                         userId: auth.userId,
-                        scopes: request.scopes,
-                        redirectUri: request.redirectUri,
-                        codeChallengeHash:
-                            request.codeChallenge === undefined
-                                ? null
-                                : hashToken(request.codeChallenge),
-                        codeChallengeMethod: request.codeChallengeMethod ?? null,
-                        expiresAt: new Date(Date.now() + 10 * 60 * 1000)
+                        clientId: request.clientId,
+                        scopes: mergedScopes
                     }
+                });
+
+                return createOAuthAuthorizationCode(tx, {
+                    clientId: request.clientId,
+                    userId: auth.userId,
+                    scopes: request.scopes,
+                    redirectUri: request.redirectUri,
+                    codeChallenge: request.codeChallenge,
+                    codeChallengeMethod: request.codeChallengeMethod,
+                    nonce: request.nonce
                 });
             });
             callback.searchParams.set('code', code);

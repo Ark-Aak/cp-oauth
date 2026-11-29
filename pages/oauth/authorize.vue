@@ -13,7 +13,7 @@
     </CpAuthScreen>
 
     <CpAuthScreen
-        v-else-if="request && me"
+        v-else-if="request && me && !request.redirect"
         :title="t('oauth.authorize.title', { app: request.client.name })"
     >
         <div class="consent">
@@ -144,6 +144,10 @@ const { data: request, error: loadError } = await useAsyncData(
     { immediate: Boolean(me.value) }
 );
 
+if (request.value?.redirect) {
+    await navigateTo(request.value.redirect, { external: true, replace: true });
+}
+
 const failure = computed(() =>
     loadError.value ? describe(loadError.value, 'oauth.authorize.invalid') : ''
 );
@@ -177,7 +181,8 @@ async function decide(approved: boolean) {
                 approved,
                 state: request.value.state,
                 code_challenge: request.value.codeChallenge,
-                code_challenge_method: request.value.codeChallengeMethod
+                code_challenge_method: request.value.codeChallengeMethod,
+                nonce: request.value.nonce
             }
         });
         window.location.assign(redirect);

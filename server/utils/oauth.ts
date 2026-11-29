@@ -130,3 +130,33 @@ export async function withOAuthGrantLock(
     await lockAuthUser(tx, userId);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'oauth:' + userId + ':' + clientId}, 0))`;
 }
+
+export async function createOAuthAuthorizationCode(
+    tx: Prisma.TransactionClient,
+    params: {
+        clientId: string;
+        userId: string;
+        scopes: string[];
+        redirectUri: string;
+        codeChallenge?: string;
+        codeChallengeMethod?: string;
+        nonce?: string;
+    }
+): Promise<string> {
+    const code = generateCode();
+    await tx.oAuthAuthorizationCode.create({
+        data: {
+            codeHash: hashToken(code),
+            clientId: params.clientId,
+            userId: params.userId,
+            scopes: params.scopes,
+            redirectUri: params.redirectUri,
+            codeChallengeHash:
+                params.codeChallenge === undefined ? null : hashToken(params.codeChallenge),
+            codeChallengeMethod: params.codeChallengeMethod ?? null,
+            nonce: params.nonce ?? null,
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000)
+        }
+    });
+    return code;
+}

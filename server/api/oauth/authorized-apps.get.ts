@@ -31,6 +31,10 @@ export default defineEventHandler(event =>
             SELECT client_id, scopes, created_at, 'code' AS kind
             FROM oauth_authorization_codes
             WHERE user_id = ${userId} AND NOT used AND expires_at > ${now}
+            UNION ALL
+            SELECT client_id, scopes, updated_at AS created_at, 'consent' AS kind
+            FROM oauth_consents
+            WHERE user_id = ${userId}
         ), grouped AS (
             SELECT client_id, MAX(created_at) AS latest_authorized_at,
                 (COUNT(*) FILTER (WHERE kind = 'access'))::int AS access_count,

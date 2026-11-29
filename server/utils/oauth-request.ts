@@ -18,7 +18,9 @@ const authorizationQuerySchema = z.object({
     scope: z.string(),
     state: z.string().max(4096).optional(),
     code_challenge: z.string().optional(),
-    code_challenge_method: z.string().optional()
+    code_challenge_method: z.string().optional(),
+    nonce: z.string().min(1).max(512).optional(),
+    prompt: z.enum(['none', 'consent', 'login', 'select_account']).optional()
 });
 const optionalConsentString = z
     .string()
@@ -39,9 +41,18 @@ const authorizationConsentSchema = z
             .transform(value => value ?? undefined),
         code_challenge: optionalConsentString,
         code_challenge_method: optionalConsentString,
+        nonce: z
+            .string()
+            .min(1)
+            .max(512)
+            .nullable()
+            .optional()
+            .transform(value => value ?? undefined),
         approved: z.boolean()
     })
     .catchall(z.string());
+
+export type OAuthPrompt = 'none' | 'consent' | 'login' | 'select_account';
 
 export interface OAuthAuthorizationRequest {
     clientId: string;
@@ -50,6 +61,8 @@ export interface OAuthAuthorizationRequest {
     state: string | undefined;
     codeChallenge: string | undefined;
     codeChallengeMethod: 'S256' | 'plain' | undefined;
+    nonce: string | undefined;
+    prompt: OAuthPrompt | undefined;
 }
 
 function parseProtocolInput<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
@@ -97,6 +110,8 @@ function normalizeAuthorization(parameters: {
     state?: string;
     code_challenge?: string;
     code_challenge_method?: string;
+    nonce?: string;
+    prompt?: OAuthPrompt;
 }): OAuthAuthorizationRequest {
     const scopes = [...new Set(parameters.scopes)];
     if (!validateScopes(scopes)) {
@@ -129,7 +144,9 @@ function normalizeAuthorization(parameters: {
         scopes,
         state: parameters.state,
         codeChallenge: challenge,
-        codeChallengeMethod: challengeMethod as OAuthAuthorizationRequest['codeChallengeMethod']
+        codeChallengeMethod: challengeMethod as OAuthAuthorizationRequest['codeChallengeMethod'],
+        nonce: parameters.nonce,
+        prompt: parameters.prompt
     };
 }
 
