@@ -1,5 +1,15 @@
 {
     "connections": {
+        "avatar": {
+            "title": "Change profile image",
+            "description": "Account linked. Would you like to use your {platform} profile image?",
+            "before": "Current image",
+            "after": "{platform} image",
+            "keep": "Keep current image",
+            "use": "Use new image",
+            "saved": "Profile image updated.",
+            "imageFailed": "The new image could not be loaded. You can keep your current image; your account is already linked."
+        },
         "footnote": "Apps read linked accounts via the scopes you approve. Manage public visibility in",
         "uid": "UID {uid}",
         "verifiedAt": "Verified {date}",
