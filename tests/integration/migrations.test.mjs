@@ -252,8 +252,14 @@ async function fixtureHttp(db, signingKey, callback) {
     let server;
     try {
         for (const name of globals.slice(0, 6)) globalThis[name] = h3[name];
+        const dataEncryptionKey = randomBytes(32).toString('base64');
+        let siteOrigin = 'http://127.0.0.1';
         globalThis.cpOAuthPrisma = db;
-        globalThis.useRuntimeConfig = () => ({ jwtSecret: signingKey });
+        globalThis.useRuntimeConfig = () => ({
+            jwtSecret: signingKey,
+            dataEncryptionKey,
+            public: { siteOrigin }
+        });
         const scopedJiti = createJiti(import.meta.url, {
             alias: { '~': root },
             fsCache: false,
@@ -278,6 +284,7 @@ async function fixtureHttp(db, signingKey, callback) {
             server.listen(0, '127.0.0.1', resolve);
         });
         const origin = `http://127.0.0.1:${server.address().port}`;
+        siteOrigin = origin;
         const request = async (route, body, bearer) => {
             const response = await fetch(new URL(route, origin), {
                 method: body === undefined ? 'GET' : 'POST',
