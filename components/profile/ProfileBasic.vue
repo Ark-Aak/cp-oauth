@@ -20,7 +20,18 @@
                             :name="identity.displayName || identity.username"
                             :size="56"
                         />
-                        <p class="cp-help">{{ t('account.basic.avatarHint') }}</p>
+                        <div class="account-form__avatar-meta">
+                            <strong class="account-form__avatar-name">
+                                {{
+                                    identity.displayName.trim() ||
+                                    identity.username.trim() ||
+                                    me.username
+                                }}
+                            </strong>
+                            <span class="account-form__avatar-handle">
+                                @{{ identity.username.trim() || me.username }}
+                            </span>
+                        </div>
                     </div>
                     <div class="account-form__grid">
                         <div class="account-form__field">
@@ -72,6 +83,7 @@
                             <p v-if="identityErrors.avatarUrl" class="account-form__error">
                                 {{ identityErrors.avatarUrl }}
                             </p>
+                            <p v-else class="cp-help">{{ t('account.basic.avatarHint') }}</p>
                         </div>
                         <div class="account-form__field account-form__field--wide">
                             <label :for="ids.bio">{{ t('account.fields.bio') }}</label>
@@ -501,6 +513,33 @@ async function resendVerification() {
     display: flex;
     align-items: center;
     gap: var(--cp-space-4);
+}
+
+.account-form__avatar-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.account-form__avatar-name {
+    font-size: var(--cp-text-md);
+    font-weight: var(--cp-weight-strong);
+    line-height: var(--cp-leading-md);
+    color: var(--cp-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-form__avatar-handle {
+    font-family: var(--cp-font-mono);
+    font-size: var(--cp-text-xs);
+    line-height: var(--cp-leading-xs);
+    color: var(--cp-text-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .account-form__grid {

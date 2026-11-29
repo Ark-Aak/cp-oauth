@@ -579,7 +579,7 @@ test('JSON and form parameters are scalar, duplicate form parameters and malform
     assert.equal((await token({ ...grant.body, extension: 'ignored' })).response.status, 200);
 });
 
-test('both discovery routes describe OAuth capabilities without claiming an OIDC ID-token protocol', async () => {
+test('both discovery routes describe OAuth and OIDC capabilities including JWKS', async () => {
     for (const path of ['/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']) {
         const result = await http(path);
         assert.equal(result.response.status, 200);
@@ -591,9 +591,12 @@ test('both discovery routes describe OAuth capabilities without claiming an OIDC
         assert.deepEqual(result.data.revocation_endpoint_auth_methods_supported, ['client_secret_post', 'none']);
         assert.equal(result.data.scopes_supported.includes('link:leetcode'), true);
         assert.equal(result.data.scopes_supported.includes('link:clist'), true);
-        for (const field of ['jwks_uri', 'id_token_signing_alg_values_supported', 'subject_types_supported', 'claims_supported']) {
-            assert.equal(Object.hasOwn(result.data, field), false);
-        }
+        assert.equal(result.data.jwks_uri, new URL('/.well-known/jwks.json', base).toString());
+        assert.deepEqual(result.data.id_token_signing_alg_values_supported, ['RS256']);
+        assert.deepEqual(result.data.subject_types_supported, ['public']);
+        assert.equal(Array.isArray(result.data.claims_supported), true);
+        assert.equal(result.data.claims_supported.includes('sub'), true);
+        assert.equal(result.data.claims_supported.includes('nonce'), true);
         assert.equal(result.response.headers.get('access-control-allow-origin'), '*');
     }
 });

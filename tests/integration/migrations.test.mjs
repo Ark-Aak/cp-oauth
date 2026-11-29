@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { mkdtemp, mkdir, copyFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, copyFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +45,6 @@ const jiti = createJiti(import.meta.url, { fsCache: false });
 const crypto = await jiti.import('../../server/utils/secrets.ts');
 const hash = value => createHash('sha256').update(value, 'utf8').digest('hex');
 const baselineName = '20261001000000_baseline';
-const securityName = '20261001000100_refactor_security';
 const configKeys = [
     'smtp_pass',
     'codeforces_client_secret',
@@ -113,11 +112,17 @@ async function withSchema(callback) {
         const baseline = await deploy();
         assert.equal(baseline.status, 0, 'The baseline must deploy into the isolated schema');
         const security = async () => {
-            await mkdir(path.join(directory, 'migrations', securityName));
-            await copyFile(
-                path.join(root, 'prisma', 'migrations', securityName, 'migration.sql'),
-                path.join(directory, 'migrations', securityName, 'migration.sql')
-            );
+            const entries = await readdir(path.join(root, 'prisma', 'migrations'), {
+                withFileTypes: true
+            });
+            for (const entry of entries) {
+                if (!entry.isDirectory() || entry.name === baselineName) continue;
+                await mkdir(path.join(directory, 'migrations', entry.name), { recursive: true });
+                await copyFile(
+                    path.join(root, 'prisma', 'migrations', entry.name, 'migration.sql'),
+                    path.join(directory, 'migrations', entry.name, 'migration.sql')
+                );
+            }
             return deploy();
         };
         const cli = async (mode, key) => {
