@@ -2,15 +2,14 @@
     "security": {
         "password": {
             "title": "Password",
-            "current": "Current password",
             "new": "New password",
             "confirm": "Confirm new password",
             "rule": "8 characters to 72 bytes.",
             "mismatch": "Passwords don't match.",
+            "reauthReady": "Identity confirmed. Enter your new password and submit to finish.",
             "effect": "Changing your password signs out other sessions and revokes authorized apps.",
             "submit": "Change password",
-            "changed": "Password changed.",
-            "wrongCurrent": "Incorrect current password."
+            "changed": "Password changed."
         },
         "mfa": {
             "title": "Two-step verification",

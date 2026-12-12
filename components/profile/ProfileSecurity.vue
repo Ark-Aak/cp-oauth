@@ -24,21 +24,6 @@
                         hidden
                     />
                     <div class="security-form__grid">
-                        <div class="security-form__field security-form__field--wide">
-                            <label :for="ids.current">{{ t('security.password.current') }}</label>
-                            <el-input
-                                :id="ids.current"
-                                v-model="password.current"
-                                type="password"
-                                name="current-password"
-                                autocomplete="current-password"
-                                show-password
-                                :disabled="!hydrated || password.busy"
-                            />
-                            <p v-if="password.currentError" class="security-form__error">
-                                {{ password.currentError }}
-                            </p>
-                        </div>
                         <div class="security-form__field">
                             <label :for="ids.next">{{ t('security.password.new') }}</label>
                             <el-input
@@ -76,6 +61,9 @@
                             </p>
                         </div>
                     </div>
+                    <CpNote v-if="hasProof" tone="success">{{
+                        t('security.password.reauthReady')
+                    }}</CpNote>
                     <CpNote tone="info">{{ t('security.password.effect') }}</CpNote>
                     <CpNote v-if="password.error" tone="danger">{{ password.error }}</CpNote>
                     <div class="security-form__actions">
@@ -83,9 +71,7 @@
                             type="primary"
                             native-type="submit"
                             :loading="password.busy"
-                            :disabled="
-                                !hydrated || !password.current || !passwordValid || !passwordsMatch
-                            "
+                            :disabled="!hydrated || !passwordValid || !passwordsMatch"
                         >
                             {{ t('security.password.submit') }}
                         </el-button>
@@ -313,7 +299,7 @@ const session = useSession();
 const reauth = useReauth();
 
 const me = computed(() => session.user.value as MeResponse);
-const ids = { current: useId(), next: useId(), confirm: useId(), passkeyName: useId() };
+const ids = { next: useId(), confirm: useId(), passkeyName: useId() };
 const signingOut = ref(false);
 
 async function signOut() {
@@ -329,13 +315,19 @@ async function signOut() {
 
 /* Password */
 const password = reactive({
-    current: '',
     next: '',
     confirm: '',
     busy: false,
-    error: '',
-    currentError: ''
+    error: ''
 });
+const hasProof = ref(false);
+watch(
+    hydrated,
+    ready => {
+        if (ready) hasProof.value = reauth.hasStoredProof('password_change');
+    },
+    { immediate: true }
+);
 const passwordValid = computed(() => {
     const bytes = new TextEncoder().encode(password.next).length;
     return password.next.length >= 8 && bytes <= 72;
@@ -343,28 +335,25 @@ const passwordValid = computed(() => {
 const passwordsMatch = computed(() => password.next === password.confirm);
 
 async function changePassword() {
-    if (password.busy || !passwordValid.value || !passwordsMatch.value || !password.current) return;
+    if (password.busy || !passwordValid.value || !passwordsMatch.value) return;
     password.busy = true;
     password.error = '';
-    password.currentError = '';
     try {
         const reauthToken = await reauth.request('password_change');
+        hasProof.value = reauth.hasStoredProof('password_change');
         if (!reauthToken) return;
         await api('/api/auth/password/change', {
             method: 'POST',
-            body: { currentPassword: password.current, newPassword: password.next, reauthToken }
+            body: { newPassword: password.next, reauthToken }
         });
-        password.current = '';
         password.next = '';
         password.confirm = '';
         await session.refresh();
         ElMessage.success(t('security.password.changed'));
     } catch (error) {
-        const info = read(error);
-        if (info.status === 401 && !info.code && /current password/i.test(info.message))
-            password.currentError = t('security.password.wrongCurrent');
-        else password.error = describe(error);
+        password.error = describe(error);
     } finally {
+        hasProof.value = reauth.hasStoredProof('password_change');
         password.busy = false;
     }
 }
@@ -568,11 +557,6 @@ async function removePasskey(passkey: PasskeySummary) {
     }
 }
 
-.security-form__field--wide {
-    grid-column: 1 / -1;
-    max-width: calc(50% - var(--cp-space-2));
-}
-
 .security-form__error {
     font-size: var(--cp-text-sm);
     line-height: var(--cp-leading-sm);
@@ -616,10 +600,6 @@ async function removePasskey(passkey: PasskeySummary) {
 @media (max-width: 767px) {
     .security-form__grid {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .security-form__field--wide {
-        max-width: none;
     }
 
     .security-mfa__options > li {

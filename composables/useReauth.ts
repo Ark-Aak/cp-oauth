@@ -48,6 +48,26 @@ export function useReauth() {
         }
     }
 
+    function hasStoredProof(purpose: ReauthPurpose): boolean {
+        if (typeof sessionStorage === 'undefined') return false;
+        try {
+            const key = storageKey(purpose);
+            const raw = sessionStorage.getItem(key);
+            if (!raw) return false;
+            const proof = JSON.parse(raw) as StoredProof;
+            if (proof.expiresAt > Date.now() + 5000) return true;
+            sessionStorage.removeItem(key);
+            return false;
+        } catch {
+            try {
+                sessionStorage.removeItem(storageKey(purpose));
+            } catch {
+                // Ignore storage restrictions in private browsing / sandboxed frames.
+            }
+            return false;
+        }
+    }
+
     function request(purpose: ReauthPurpose): Promise<string | null> {
         const stored = takeStoredProof(purpose);
         if (stored) return Promise.resolve(stored);
@@ -83,5 +103,5 @@ export function useReauth() {
         }
     }
 
-    return { dialog, request, complete, storeProof };
+    return { dialog, request, complete, storeProof, hasStoredProof };
 }

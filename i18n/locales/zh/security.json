@@ -2,15 +2,14 @@
     "security": {
         "password": {
             "title": "密码",
-            "current": "当前密码",
             "new": "新密码",
             "confirm": "确认新密码",
             "rule": "8 个字符至 72 字节。",
             "mismatch": "两次输入的密码不一致。",
+            "reauthReady": "身份已确认，请输入新密码并提交以完成修改。",
             "effect": "修改密码后，其他会话将退出，已授权应用将被撤销。",
             "submit": "修改密码",
-            "changed": "密码已修改。",
-            "wrongCurrent": "当前密码不正确。"
+            "changed": "密码已修改。"
         },
         "mfa": {
             "title": "两步验证",
