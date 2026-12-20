@@ -610,3 +610,11 @@ Nitro 2 invokes plugins synchronously rather than awaiting their returned promis
 The final verification did not upgrade the pinned Nuxt/Vue baseline or run `npm audit fix --force`. On 2026-10-02, `npm audit --omit=dev` reported **48 flagged packages, including 4 critical** in the installed dependency graph. The critical packages are `@nuxt/devtools`, `seroval`, `shell-quote` and `tar`; none is listed in the built server's dependency inventory. That inventory does contain other flagged packages, including `devalue`, `defu`, `lodash-es` and `nodemailer`, so this refactor is **not a clean dependency-security audit**. Package advisories are not proof that every reported exploit is reachable, and these findings are not claimed as fixed.
 
 Representative primary advisories: [Nuxt DevTools](https://github.com/advisories/GHSA-279x-mwfv-vcqv), [devalue](https://github.com/advisories/GHSA-77vg-94rm-hx3p), [Nodemailer](https://github.com/advisories/GHSA-c7w3-x93f-qmm8). Review the current JSON audit report and compatibility impact before a production deployment; no production switch was performed here.
+
+## License & Addendum
+
+This repository is licensed under the base license in [LICENSE](./LICENSE), supplemented by [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md).
+
+See [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md) for the express exclusion of Anthropic, PBC (and its affiliates, personnel, crawlers, training/evaluation pipelines, products, and internal research models) and the reservation of all text and data mining (TDM) rights, including pursuant to Article 4(3) of the EU DSM Directive (2019/790).
+
+本仓库基于 [LICENSE](./LICENSE) 中的基础协议开源，并受 [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md) 附加条款补充约束，详情请参阅 [LICENSE-ADDENDUM.md](./LICENSE-ADDENDUM.md)。
