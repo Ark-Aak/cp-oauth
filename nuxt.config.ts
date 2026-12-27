@@ -95,6 +95,7 @@ export default defineNuxtConfig({
         dataEncryptionKey: '',
         capSecret: '',
         trustProxy: '',
+        luoguProxyUrl: '',
         public: {
             appName: 'CP OAuth',
             siteOrigin: '',

@@ -1,13 +1,7 @@
 import { createError } from 'h3';
 import { z } from 'zod';
+import { fetchLuoguJson, LUOGU_ALLOWED_HOSTS } from './luogu-fetch';
 
-const LUOGU_USER_AGENT = 'Mozilla/5.0 (compatible; CPOAuth/1.0)';
-const LUOGU_PASTE_HOSTS: Record<string, true> = {
-    'luogu.com': true,
-    'www.luogu.com': true,
-    'luogu.com.cn': true,
-    'www.luogu.com.cn': true
-};
 const pasteResponseSchema = z.object({
     data: z.object({
         paste: z
@@ -38,7 +32,7 @@ function parseLuoguPasteId(input: string): string | null {
         const url = new URL(input);
         if (
             !['http:', 'https:'].includes(url.protocol) ||
-            !Object.hasOwn(LUOGU_PASTE_HOSTS, url.hostname) ||
+            !Object.hasOwn(LUOGU_ALLOWED_HOSTS, url.hostname) ||
             url.username ||
             url.password ||
             url.port
@@ -58,16 +52,7 @@ export async function fetchLuoguPaste(pasteIdOrUrl: string): Promise<LuoguPasteD
         throw createError({ statusCode: 400, message: 'Invalid Luogu clipboard ID or URL' });
     let response: unknown;
     try {
-        response = await $fetch(`https://www.luogu.com/paste/${pasteId}`, {
-            method: 'GET',
-            timeout: 10_000,
-            retry: 0,
-            headers: {
-                'user-agent': LUOGU_USER_AGENT,
-                accept: 'application/json',
-                'x-lentille-request': 'content-only'
-            }
-        });
+        response = await fetchLuoguJson(`https://www.luogu.com/paste/${pasteId}`);
     } catch (error) {
         if (error && typeof error === 'object' && 'statusCode' in error && error.statusCode === 404)
             return null;

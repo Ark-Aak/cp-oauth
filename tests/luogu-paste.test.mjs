@@ -14,6 +14,7 @@ const { luoguVerifier } = await jiti.import('../server/utils/platforms/luogu.ts'
 
 const originalFetch = globalThis.$fetch;
 const originalCreateError = globalThis.createError;
+const originalLuoguProxyUrl = process.env.NUXT_LUOGU_PROXY_URL;
 const pasteId = '8z284hnx';
 const platformUid = '1190893';
 const code = 'CPOAUTH-CHALLENGE-42BA9296';
@@ -49,6 +50,8 @@ beforeEach(() => {
 afterEach(() => {
     globalThis.$fetch = originalFetch;
     globalThis.createError = originalCreateError;
+    if (originalLuoguProxyUrl === undefined) delete process.env.NUXT_LUOGU_PROXY_URL;
+    else process.env.NUXT_LUOGU_PROXY_URL = originalLuoguProxyUrl;
     mock.restoreAll();
 });
 
@@ -187,3 +190,11 @@ test('does not disguise an upstream verification failure as an incorrect paste',
     fetchMock.mock.mockImplementation(async () => new Response(null, { status: 500 }));
     await assert.rejects(luoguVerifier.verify({ platformUid, code, credential: pasteId }), { statusCode: 502 });
 });
+
+for (const proxyUrl of ['http://127.0.0.1:8080', 'not-a-url', 'socks5h://127.0.0.1:1']) {
+    test(`fails closed without falling back to direct fetch when NUXT_LUOGU_PROXY_URL=${proxyUrl}`, async () => {
+        process.env.NUXT_LUOGU_PROXY_URL = proxyUrl;
+        await assert.rejects(fetchLuoguPaste(pasteId), { statusCode: 502 });
+        assert.equal(fetchMock.mock.callCount(), 0);
+    });
+}

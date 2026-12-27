@@ -2,6 +2,7 @@ import { createError } from 'h3';
 import { z } from 'zod';
 import { resolveGitHubIdentity } from './github-oauth';
 import { resolveClistIdentity } from './clist-oauth';
+import { fetchLuoguJson } from './luogu-fetch';
 
 export interface RefreshUsernameContext {
     platformUid: string;
@@ -27,16 +28,8 @@ const codeforcesUserSchema = z.object({
 async function fetchLuoguUsername(context: RefreshUsernameContext): Promise<string | null> {
     let response: unknown;
     try {
-        response = await $fetch(
-            `https://www.luogu.com/user/${encodeURIComponent(context.platformUid)}`,
-            {
-                timeout: 10_000,
-                retry: 0,
-                headers: {
-                    'user-agent': 'Mozilla/5.0 (compatible; CPOAuth/1.0)',
-                    'x-lentille-request': 'content-only'
-                }
-            }
+        response = await fetchLuoguJson(
+            `https://www.luogu.com/user/${encodeURIComponent(context.platformUid)}`
         );
     } catch (error) {
         if (error && typeof error === 'object' && 'statusCode' in error && error.statusCode === 404)
