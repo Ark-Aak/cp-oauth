@@ -96,6 +96,10 @@ export default defineNuxtConfig({
         capSecret: '',
         trustProxy: '',
         luoguProxyUrl: '',
+        luoguTorControlHost: '127.0.0.1',
+        luoguTorControlPort: '9051',
+        luoguTorControlPassword: '',
+        luoguTorNewnymCooldownMs: '5000',
         public: {
             appName: 'CP OAuth',
             siteOrigin: '',

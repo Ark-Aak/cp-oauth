@@ -10,6 +10,8 @@ const jiti = createJiti(import.meta.url, {
     fsCache: false
 });
 const { fetchLuoguPaste } = await jiti.import('../server/utils/luogu-paste.ts');
+const { mergeSetCookieToHeaders, isLuoguApplication403, isTorRetryableResponse } =
+    await jiti.import('../server/utils/luogu-fetch.ts');
 const { luoguVerifier } = await jiti.import('../server/utils/platforms/luogu.ts');
 
 const originalFetch = globalThis.$fetch;
@@ -198,3 +200,22 @@ for (const proxyUrl of ['http://127.0.0.1:8080', 'not-a-url', 'socks5h://127.0.0
         assert.equal(fetchMock.mock.callCount(), 0);
     });
 }
+
+test('mergeSetCookieToHeaders adds C3VK and overrides existing cookie values', () => {
+    const headers = { Cookie: 'foo=old; bar=1' };
+    mergeSetCookieToHeaders(['foo=new; Path=/; HttpOnly', 'C3VK=abc123; Path=/'], headers);
+    assert.equal(headers.Cookie, undefined);
+    assert.equal(headers.cookie, 'foo=new; bar=1; C3VK=abc123');
+});
+
+test('distinguishes Luogu application 403 from WAF 403 and 429 for Tor rotation', () => {
+    const appError = JSON.stringify({
+        template: 'error',
+        data: { errorCode: 403, errorMessage: 'No permission' }
+    });
+    assert.equal(isLuoguApplication403(appError), true);
+    assert.equal(isTorRetryableResponse(403, appError), false);
+    assert.equal(isTorRetryableResponse(403, '<html>Just a moment...</html>'), true);
+    assert.equal(isTorRetryableResponse(429, ''), true);
+    assert.equal(isTorRetryableResponse(200, '{"ok":true}'), false);
+});
