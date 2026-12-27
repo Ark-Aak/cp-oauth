@@ -125,6 +125,22 @@ test('returns null when Luogu responds with HTTP 404', async () => {
     assert.equal(await fetchLuoguPaste(pasteId), null);
 });
 
+test('reports that the clipboard may not be public when Luogu responds with HTTP 401', async () => {
+    fetchMock.mock.mockImplementation(async () => new Response(null, { status: 401 }));
+    await assert.rejects(fetchLuoguPaste(pasteId), {
+        statusCode: 400,
+        message: /not be public/i
+    });
+});
+
+test('surfaces the non-public hint through the shared verifier on HTTP 401', async () => {
+    fetchMock.mock.mockImplementation(async () => new Response(null, { status: 401 }));
+    const result = await luoguVerifier.verify({ platformUid, code, credential: pasteId });
+    assert.equal(result.success, false);
+    assert.equal(result.platformUid, platformUid);
+    assert.match(result.error, /not be public/i);
+});
+
 for (const status of [403, 429, 500]) {
     test(`reports an upstream failure when Luogu responds with HTTP ${status}`, async () => {
         fetchMock.mock.mockImplementation(async () => new Response(null, { status }));

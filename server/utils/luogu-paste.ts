@@ -54,8 +54,14 @@ export async function fetchLuoguPaste(pasteIdOrUrl: string): Promise<LuoguPasteD
     try {
         response = await fetchLuoguJson(`https://www.luogu.com/paste/${pasteId}`);
     } catch (error) {
-        if (error && typeof error === 'object' && 'statusCode' in error && error.statusCode === 404)
-            return null;
+        if (error && typeof error === 'object' && 'statusCode' in error) {
+            if (error.statusCode === 404) return null;
+            if (error.statusCode === 401)
+                throw createError({
+                    statusCode: 400,
+                    message: 'Unable to access clipboard; it may not be public'
+                });
+        }
         throw createError({ statusCode: 502, message: 'Failed to fetch clipboard from Luogu' });
     }
     const parsed = pasteResponseSchema.safeParse(response);
