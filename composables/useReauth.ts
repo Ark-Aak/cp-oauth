@@ -73,9 +73,9 @@ export function useReauth() {
         if (stored) return Promise.resolve(stored);
         pending?.(null);
         dialog.value = { open: true, purpose };
-        const { promise, resolve } = Promise.withResolvers<string | null>();
-        pending = resolve;
-        return promise;
+        return new Promise<string | null>(resolve => {
+            pending = resolve;
+        });
     }
 
     /** Called by the dialog with a proof, or `null` on cancel. */
